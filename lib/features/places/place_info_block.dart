@@ -19,7 +19,7 @@ class PlaceInfoBlock extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = context.cs;
-    final named = place.name.trim().length >= 3;
+    final named = place.source != 'coordinates' && place.name.trim().length >= 3;
     final info = named ? ref.watch(placeInfoProvider((place.name, place.point.lat, place.point.lon))).valueOrNull : null;
     final reviews = named ? ref.watch(placeReviewsProvider((place.name, place.point.lat, place.point.lon))).valueOrNull : null;
     return Column(
@@ -168,19 +168,17 @@ class PlaceInfoBlock extends ConsumerWidget {
               label: const Text('Voir sur Google Maps'),
             ),
         ],
-        if (named) ...[
-          const SizedBox(height: 12),
-          Text('Vue immersive', style: context.tt.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          MapillaryViewerPage(place: place, embedded: true),
-          Padding(
-            padding: const EdgeInsets.only(top: 5),
-            child: Text(
-              'Images communautaires Mapillary. La couverture dépend des prises de vue disponibles à proximité.',
-              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-            ),
+        const SizedBox(height: 12),
+        Text('Vue immersive', style: context.tt.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        MapillaryViewerPage(place: place, embedded: true),
+        Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text(
+            'Images communautaires Mapillary. La couverture dépend des prises de vue disponibles à proximité.',
+            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
           ),
-        ],
+        ),
       ],
     );
   }
