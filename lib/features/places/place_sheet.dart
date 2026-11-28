@@ -69,7 +69,7 @@ class PlaceSheet extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 6),
               child: Text('À ${formatDistance(distanceM(distanceFrom!, place.point), units)} à vol d\'oiseau', style: context.tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             ),
-          if (!loading && place.source != 'coordinates') ...[
+          if (!loading) ...[
             const SizedBox(height: 8),
             PlaceInfoBlock(place: place),
           ],
