@@ -83,7 +83,7 @@ class AppConfig {
   bool get isDev => env == 'dev';
 
   static const String appName = 'Strasse';
-  static const String version = '1.0.0';
+  static const String version = '1.0.1';
   static const String osmAttribution = '© Contributeurs OpenStreetMap';
   static const String osmCopyrightUrl = 'https://www.openstreetmap.org/copyright';
   /// Serveur Strasse hébergé (Cloudflare Worker, voir server/cloudflare). À remplacer par l'adresse de votre déploiement.

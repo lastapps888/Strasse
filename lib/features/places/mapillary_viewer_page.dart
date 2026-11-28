@@ -3,12 +3,12 @@ import 'package:strasse/domain/domain.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-/// Ouvre le visualiseur public Mapillary dans Strasse, centré sur le lieu choisi.
-/// Aucun jeton API n'est intégré à l'application : il s'agit du site officiel embarqué dans une WebView.
+/// Visualiseur Mapillary intégré à la fiche du lieu, avec un mode plein écran.
 class MapillaryViewerPage extends StatefulWidget {
-  const MapillaryViewerPage({super.key, required this.place});
+  const MapillaryViewerPage({super.key, required this.place, this.embedded = false});
 
   final Place place;
+  final bool embedded;
 
   @override
   State<MapillaryViewerPage> createState() => _MapillaryViewerPageState();
@@ -63,37 +63,52 @@ class _MapillaryViewerPageState extends State<MapillaryViewerPage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Images de rue'),
-        actions: [
-          IconButton(
-            tooltip: 'Ouvrir dans le navigateur',
-            onPressed: _openInBrowser,
-            icon: const Icon(Icons.open_in_new_rounded),
-          ),
-        ],
+  void _expand() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MapillaryViewerPage(place: widget.place),
       ),
-      body: Stack(
-        children: [
-          WebViewWidget(controller: _controller),
-          if (_loading)
-            const Align(
-              alignment: Alignment.topCenter,
-              child: LinearProgressIndicator(),
+    );
+  }
+
+  Widget _content({required bool embedded}) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        WebViewWidget(controller: _controller),
+        if (_loading)
+          const Align(
+            alignment: Alignment.topCenter,
+            child: LinearProgressIndicator(),
+          ),
+        if (embedded)
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Material(
+              color: Colors.black.withValues(alpha: 0.65),
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: IconButton(
+                tooltip: 'Agrandir la vue immersive',
+                onPressed: _expand,
+                color: Colors.white,
+                icon: const Icon(Icons.fullscreen_rounded),
+              ),
             ),
-          if (_error != null)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
+          ),
+        if (_error != null)
+          ColoredBox(
+            color: Theme.of(context).colorScheme.surface,
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.wifi_off_rounded, size: 36),
+                    const Icon(Icons.streetview_rounded, size: 36),
                     const SizedBox(height: 12),
-                    const Text('Impossible de charger les images de rue.'),
+                    const Text('Les images de rue ne sont pas disponibles ici pour le moment.'),
                     const SizedBox(height: 6),
                     Text(_error!, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
                     const SizedBox(height: 12),
@@ -108,13 +123,41 @@ class _MapillaryViewerPageState extends State<MapillaryViewerPage> {
                       icon: const Icon(Icons.refresh_rounded),
                       label: const Text('Réessayer'),
                     ),
-                    TextButton(onPressed: _openInBrowser, child: const Text('Ouvrir dans le navigateur')),
+                    TextButton(onPressed: _openInBrowser, child: const Text('Ouvrir Mapillary dans le navigateur')),
                   ],
                 ),
               ),
             ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.embedded) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          height: 260,
+          width: double.infinity,
+          child: _content(embedded: true),
+        ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Images de rue'),
+        actions: [
+          IconButton(
+            tooltip: 'Ouvrir dans le navigateur',
+            onPressed: _openInBrowser,
+            icon: const Icon(Icons.open_in_new_rounded),
+          ),
         ],
       ),
+      body: _content(embedded: false),
     );
   }
 }

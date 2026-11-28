@@ -169,18 +169,14 @@ class PlaceInfoBlock extends ConsumerWidget {
             ),
         ],
         if (named) ...[
-          TextButton.icon(
-            style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32), alignment: Alignment.centerLeft),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => MapillaryViewerPage(place: place),
-            )),
-            icon: const Icon(Icons.streetview_rounded, size: 18),
-            label: const Text('Explorer les images de rue (Mapillary)'),
-          ),
+          const SizedBox(height: 12),
+          Text('Vue immersive', style: context.tt.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          MapillaryViewerPage(place: place, embedded: true),
           Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.only(top: 5),
             child: Text(
-              'La vue dépend des images communautaires disponibles à cet endroit. Le lieu est transmis à Mapillary pour centrer la carte.',
+              'Images communautaires Mapillary. La couverture dépend des prises de vue disponibles à proximité.',
               style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
             ),
           ),
