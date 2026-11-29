@@ -69,6 +69,25 @@ class TripadvisorClient {
     return null;
   }
 
+  /// Terra renvoie les noms, titres et textes sous forme de traductions {language, primary, value}.
+  /// On privilégie le français, puis la traduction primaire, puis la première valeur disponible.
+  static String? _localizedValue(Object? raw) {
+    if (raw is String) return raw;
+    if (raw is! List) return null;
+    final entries = raw.whereType<Map>().map((entry) => Map<String, dynamic>.from(entry)).toList();
+    if (entries.isEmpty) return null;
+    for (final entry in entries) {
+      if (entry['language'] == 'fr' && entry['value'] is String) return entry['value'] as String;
+    }
+    for (final entry in entries) {
+      if (entry['primary'] == true && entry['value'] is String) return entry['value'] as String;
+    }
+    for (final entry in entries) {
+      if (entry['value'] is String) return entry['value'] as String;
+    }
+    return null;
+  }
+
   static String _normalize(String value) => value
       .toLowerCase()
       .replaceAll('à', 'a')
@@ -136,13 +155,18 @@ class TripadvisorClient {
       for (final raw in rawLocations) {
         if (raw is! Map) continue;
         final location = Map<String, dynamic>.from(raw);
-        final name = location['name'];
-        final id = location['location_id'] ?? location['id'];
-        if (name is! String || id == null || !_sameName(place.name, name)) continue;
+        final name = _localizedValue(location['names']);
+        final id = location['id'] ?? location['location_id'];
+        if (name == null || id == null || !_sameName(place.name, name)) continue;
 
         final distanceKm = (location['distance_kilometers'] as num?)?.toDouble();
-        final latitude = (location['latitude'] as num?)?.toDouble();
-        final longitude = (location['longitude'] as num?)?.toDouble();
+        final coordinates = location['coordinates'];
+        final latitude = coordinates is Map
+            ? (coordinates['latitude'] as num?)?.toDouble()
+            : (location['latitude'] as num?)?.toDouble();
+        final longitude = coordinates is Map
+            ? (coordinates['longitude'] as num?)?.toDouble()
+            : (location['longitude'] as num?)?.toDouble();
         final distance = distanceKm != null
             ? distanceKm * 1000
             : (latitude != null && longitude != null
@@ -166,30 +190,41 @@ class TripadvisorClient {
         for (final raw in rawReviews.take(5)) {
           if (raw is! Map) continue;
           final item = Map<String, dynamic>.from(raw);
-          final text = item['text'] is String ? (item['text'] as String).trim() : '';
+          final text = _localizedValue(item['text'])?.trim() ?? '';
+          final title = _localizedValue(item['title'])?.trim() ?? '';
           final rating = (item['rating'] as num?)?.toDouble();
           if (text.isEmpty || rating == null) continue;
           final user = item['user'];
           final owner = item['owner_response'];
           reviews.add(TripadvisorReview(
-            title: item['title'] is String ? item['title'] as String : '',
+            title: title,
             text: text,
             rating: rating,
-            author: user is Map && user['username'] is String ? user['username'] as String : null,
-            publishedDate: item['published_date'] as String?,
+            author: user is Map
+                ? (user['username'] ?? user['display_name'] ?? user['name']) as String?
+                : null,
+            publishedDate: item['publish_ts'] as String? ?? item['published_date'] as String?,
             travelDate: item['travel_date'] as String?,
             url: item['url'] as String?,
-            ownerResponse: owner is Map && owner['text'] is String ? owner['text'] as String : null,
+            ownerResponse: owner is Map ? _localizedValue(owner['text']) : null,
           ));
         }
       }
 
+      final ratings = best['traveler_ratings'];
+      final overall = ratings is Map ? ratings['overall'] : null;
+      final bestName = _localizedValue(best['names']) ?? place.name;
+      final bestRating = overall is Map ? (overall['rating'] as num?)?.toDouble() : null;
+      final bestReviewCount = overall is Map ? (overall['count'] as num?)?.toInt() ?? 0 : 0;
+      final urls = best['urls'];
+      final tripadvisorUrl = urls is Map ? urls['tripadvisor'] : null;
+
       return TripadvisorPlaceReviews(
-        placeName: best['name'] as String,
-        rating: double.tryParse('${best['rating'] ?? ''}'),
-        reviewCount: int.tryParse('${best['num_reviews'] ?? 0}') ?? 0,
+        placeName: bestName,
+        rating: bestRating,
+        reviewCount: bestReviewCount,
         reviews: reviews,
-        url: best['web_url'] as String?,
+        url: tripadvisorUrl is String ? tripadvisorUrl : null,
       );
     } on DioException {
       return null;
