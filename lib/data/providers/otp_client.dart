@@ -140,6 +140,28 @@ query StrassePlan(
   @override
   String get unavailableReason => 'Le serveur de transports en commun n’est pas configuré.';
 
+  Future<List<TransitItinerary>> _planLegacy(GeoPoint from, GeoPoint to, DateTime time) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/otp/routers/default/plan',
+      queryParameters: {
+        'fromPlace': '${from.lat},${from.lon}',
+        'toPlace': '${to.lat},${to.lon}',
+        'mode': 'TRANSIT,WALK',
+        'date': '${time.year}-${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')}',
+        'time': formatClock(time),
+        'numItineraries': 4,
+        'showIntermediateStops': true,
+        'locale': 'fr',
+      },
+    );
+    final data = response.data ?? const <String, dynamic>{};
+    if (data['error'] is Map) {
+      final message = (data['error'] as Map)['msg']?.toString();
+      throw Failure(FailureKind.client, message ?? 'Aucun trajet en transports en commun trouvé.');
+    }
+    return _parseLegacy(data);
+  }
+
   @override
   Future<List<TransitItinerary>> plan(GeoPoint from, GeoPoint to, {DateTime? departAt}) async {
     if (!available) throw Failure(FailureKind.notConfigured, unavailableReason, code: 'transit_unavailable');
@@ -179,6 +201,13 @@ query StrassePlan(
             .where((message) => message.isNotEmpty)
             .take(2)
             .join(' ');
+        if (messages.contains('Cannot query field') || messages.contains('planConnection')) {
+          try {
+            return await _planLegacy(from, to, time);
+          } on DioException catch (legacyError) {
+            throw Failure.fromDio(legacyError);
+          }
+        }
         throw Failure(
           FailureKind.server,
           messages.isEmpty ? 'Le serveur OpenTripPlanner a refusé la requête GraphQL.' : messages,
@@ -204,6 +233,13 @@ query StrassePlan(
       }
       return const [];
     } on DioException catch (error) {
+      if (error.response?.statusCode == 404 || error.response?.statusCode == 405) {
+        try {
+          return await _planLegacy(from, to, time);
+        } on DioException catch (legacyError) {
+          throw Failure.fromDio(legacyError);
+        }
+      }
       throw Failure.fromDio(error);
     }
   }
@@ -374,7 +410,7 @@ query StrassePlan(
       final walkDistance = (node['walkDistance'] as num?)?.toDouble();
       out.add(TransitItinerary(
         start: start,
-        end: duration == null ? end : start.add(Duration(seconds: duration.round())),
+        end: _time(node['end']) ?? (duration == null ? end : start.add(Duration(seconds: duration.round()))),
         legs: legs,
         transfers: (node['numberOfTransfers'] as num?)?.toInt() ?? 0,
         walkDistanceM: walkDistance ?? legs.where((leg) => leg.isWalk).fold(0.0, (total, leg) => total + leg.distanceM),
