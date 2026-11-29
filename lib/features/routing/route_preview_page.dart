@@ -471,10 +471,7 @@ class _RoutePreviewPageState extends ConsumerState<RoutePreviewPage> {
                       height: 56,
                       child: FilledButton(onPressed: () => _openTransit(follow: true), child: const Text('Démarrer')),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.only(top: 12),
-                      child: Text('Horaires issus des données ouvertes des opérateurs (Transitous). Le temps réel n\'est indiqué que lorsque l\'opérateur le publie ; sinon l\'horaire est théorique.', style: TextStyle(fontSize: 12)),
-                    ),
+
                   ],
                   if (!_loading && _error == null && (_routes.isNotEmpty || _transit.isNotEmpty))
                     Padding(
