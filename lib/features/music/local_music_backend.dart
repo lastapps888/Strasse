@@ -48,8 +48,15 @@ class LocalMusicBackend implements MusicBackend {
 
   Future<bool> _permission() async {
     if (Platform.isIOS) {
-      final status = await Permission.mediaLibrary.status;
-      return status.isGranted || (await Permission.mediaLibrary.request()).isGranted;
+      try {
+        final authorized = await _channel.invokeMethod<bool>('authorizationStatus') ?? false;
+        if (authorized) return true;
+        return await _channel.invokeMethod<bool>('requestAuthorization') ?? false;
+      } on PlatformException catch (error) {
+        throw MusicException(error.message ?? 'Accès à la bibliothèque musicale impossible.');
+      } on MissingPluginException {
+        throw const MusicException('Accès à la bibliothèque musicale indisponible sur cet appareil.');
+      }
     }
     // Android 13+ : READ_MEDIA_AUDIO ; avant : READ_EXTERNAL_STORAGE.
     final audioStatus = await Permission.audio.status;
@@ -65,7 +72,13 @@ class LocalMusicBackend implements MusicBackend {
     await _ensurePickedLoaded();
     var authorized = false;
     if (Platform.isIOS) {
-      authorized = (await Permission.mediaLibrary.status).isGranted;
+      try {
+        authorized = await _channel.invokeMethod<bool>('authorizationStatus') ?? false;
+      } on PlatformException {
+        authorized = false;
+      } on MissingPluginException {
+        authorized = false;
+      }
     } else if (Platform.isAndroid) {
       authorized = (await Permission.audio.status).isGranted || (await Permission.storage.status).isGranted;
     }
