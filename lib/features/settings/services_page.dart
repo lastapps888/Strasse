@@ -109,8 +109,8 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
           padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: InfoBanner(
             icon: Icons.verified_outlined,
-            message: 'Les fournisseurs recommandés sont déjà sélectionnés : vous n\'avez rien à configurer pour la carte, la recherche et les itinéraires. '
-                'Changez de fournisseur seulement si vous hébergez votre propre serveur ou si un service est indisponible. Les serveurs publics sont soumis à une politique d\'usage raisonnable, sans garantie de disponibilité.',
+            message: 'La carte, la recherche, les itinéraires routiers et les lieux utilisent des fournisseurs publics par défaut. Les itinéraires en transports en commun nécessitent votre propre serveur OpenTripPlanner. '
+                'Changez de fournisseur seulement si vous hébergez un serveur ou si un service est indisponible. Les services publics sont soumis à des limites d\'usage et ne garantissent pas leur disponibilité.',
           ),
         ),
         SwitchRow(
