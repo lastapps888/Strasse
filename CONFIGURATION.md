@@ -37,6 +37,7 @@ These optional services use public client identifiers or API keys. They are neve
 | `STRASSE_YOUTUBE_SERVER_CLIENT_ID` | Google OAuth Web/server client ID | YouTube Music |
 | `STRASSE_YOUTUBE_REVERSED_CLIENT_ID` | Reversed iOS OAuth client ID, used by `tool/patch_platforms.py` to register the callback URL scheme | iOS YouTube Music |
 | `STRASSE_GOOGLE_PLACES_API_KEY` | Google Places API (New) details, ratings and reviews | Google reviews |
+| `STRASSE_MAPILLARY_ACCESS_TOKEN` | MapillaryJS street-level imagery (public client access token) | no; MapillaryJS falls back to the Mapillary web app |
 | `STRASSE_OPENTRIPMAP_KEY` | OpenTripMap tourism information | Optional tourism enrichment |
 
 ### Spotify
@@ -46,6 +47,14 @@ Register the exact redirect URI `strasse://spotify-callback` in the Spotify deve
 ### YouTube Music
 
 Create Google OAuth clients for the Web/server application and the iOS bundle identifier. For iOS, also set `STRASSE_YOUTUBE_REVERSED_CLIENT_ID` in the build environment so the native URL scheme is added before compilation. Enable the YouTube Data API v3 and configure the OAuth consent screen. The integration reads account playlists and searches videos; playback opens YouTube Music externally rather than streaming audio inside Strasse.
+
+### MapillaryJS
+
+Register a Mapillary application and supply its **client access token** through `STRASSE_MAPILLARY_ACCESS_TOKEN` at build time. This is a public client token used by the embedded WebView; do not put a user password or a private server credential in the mobile app. The viewer searches for the nearest image within 50 metres and provides sequence navigation. Without a token, Strasse opens the standard Mapillary web app instead.
+
+### Tripadvisor reviews
+
+Tripadvisor reviews are requested through the Strasse Cloudflare Worker. The Terra API key must be stored as the Worker secret `TRIPADVISOR_API_KEY`; it must never be embedded in the mobile app or a build variable. The Terra account must have API access to Nearby Locations and Location Reviews, and the places must be included in the account allowlist. A location outside that allowlist may return no result even when Tripadvisor has a public page. French-language reviews may also be absent when they are not in the review pool included in the selected Terra package.
 
 ### Google Places reviews
 
