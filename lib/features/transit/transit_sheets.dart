@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:strasse/app/theme/app_theme.dart';
-import 'package:strasse/core/core.dart';
 import 'package:strasse/domain/domain.dart';
+import 'package:strasse/core/i18n/tr_text.dart';
 import 'package:strasse/features/transit/transit_style.dart';
 
 class StopSheet extends StatelessWidget {
