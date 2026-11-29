@@ -36,7 +36,6 @@ These optional services use public client identifiers or API keys. They are neve
 | `STRASSE_YOUTUBE_IOS_CLIENT_ID` | Google OAuth client ID for the iOS app | iOS YouTube Music |
 | `STRASSE_YOUTUBE_SERVER_CLIENT_ID` | Google OAuth Web/server client ID | YouTube Music |
 | `STRASSE_YOUTUBE_REVERSED_CLIENT_ID` | Reversed iOS OAuth client ID, used by `tool/patch_platforms.py` to register the callback URL scheme | iOS YouTube Music |
-| `STRASSE_GOOGLE_PLACES_API_KEY` | Google Places API (New) details, ratings and reviews | Google reviews |
 | `STRASSE_MAPILLARY_ACCESS_TOKEN` | MapillaryJS street-level imagery (public client access token) | no; KartaView is used automatically when no token is supplied |
 | `STRASSE_OPENTRIPMAP_KEY` | OpenTripMap tourism information | Optional tourism enrichment |
 
@@ -59,10 +58,6 @@ Register a Mapillary application and supply its **client access token** through 
 ### Tripadvisor reviews
 
 Tripadvisor reviews are requested through the Strasse Cloudflare Worker. The Terra API key must be stored as the Worker secret `TRIPADVISOR_API_KEY`; it must never be embedded in the mobile app or a build variable. The Terra account must have API access to Nearby Locations and Location Reviews, and the places must be included in the account allowlist. A location outside that allowlist may return no result even when Tripadvisor has a public page. French-language reviews may also be absent when they are not in the review pool included in the selected Terra package.
-
-### Google Places reviews
-
-Enable **Places API (New)** and configure billing/restrictions for the Android application ID and iOS bundle identifier. Enter the key in **Settings → Services → Avis Google Places → Identifiants**, or supply `STRASSE_GOOGLE_PLACES_API_KEY` at build time. Without a valid key and billing, the map and navigation continue to work but Google ratings/reviews are not requested.
 
 ### Public transport
 
