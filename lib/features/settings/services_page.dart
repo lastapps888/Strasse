@@ -29,7 +29,7 @@ const Map<ServiceCategory, List<(String, String)>> _customAdapters = {
   ServiceCategory.reverse: [('nominatim', 'Compatible Nominatim'), ('photon', 'Compatible Photon')],
   ServiceCategory.routing: [('valhalla', 'Compatible Valhalla (POST /route)')],
   ServiceCategory.roadData: [('overpass', 'Overpass API (…/api/interpreter)')],
-  ServiceCategory.transit: [('motis', 'Compatible MOTIS 2 (/api/v1)'), ('otp', 'OpenTripPlanner')],
+  ServiceCategory.transit: [('otp', 'OpenTripPlanner')],
   ServiceCategory.account: [('strasse-api', 'Serveur Strasse (Fastify)')],
   ServiceCategory.reports: [('strasse-api', 'Serveur Strasse (Fastify)')],
 };
