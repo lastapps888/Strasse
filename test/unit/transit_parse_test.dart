@@ -159,6 +159,9 @@ void main() {
                       'agency': {'name': 'Réseau urbain'},
                     },
                     'headsign': 'Centre-ville',
+                    'tripOnServiceDate': {
+                      'trip': {'gtfsId': 'feed:trip-12'},
+                    },
                     'legGeometry': {'points': ''},
                     'stopCalls': [
                       {
@@ -240,6 +243,7 @@ void main() {
     expect(leg.routeName, '12');
     expect(leg.agency, 'Réseau urbain');
     expect(leg.headsign, 'Centre-ville');
+    expect(leg.tripId, 'feed:trip-12');
     expect(leg.realTime, isTrue);
     expect(leg.start, estimatedStart);
     expect(leg.scheduledStart, start);
