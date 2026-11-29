@@ -47,7 +47,7 @@ class AppearancePage extends ConsumerWidget {
         SwitchRow(title: 'Libellés de la barre d\'onglets', value: s.showNavLabels, onChanged: (v) => c.update((x) => x.copyWith(showNavLabels: v))),
         SwitchRow(
           title: 'Lecteur musical flottant',
-          subtitle: 'Afficher un mini-lecteur déplaçable au-dessus des onglets, y compris pendant un trajet.',
+          subtitle: 'Afficher un mini-lecteur déplaçable au-dessus des écrans, y compris pendant la navigation.',
           value: s.showFloatingMusicPlayer,
           onChanged: (v) => c.update((x) => x.copyWith(showFloatingMusicPlayer: v)),
         ),
