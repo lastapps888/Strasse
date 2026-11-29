@@ -2,9 +2,9 @@ name: Flutter checks
 
 on:
   push:
-    branches: [main, beta6-work]
+    branches: [main, beta6-work, Strasse-beta]
   pull_request:
-    branches: [main, beta6-work]
+    branches: [main, beta6-work, Strasse-beta]
   workflow_dispatch:
 
 permissions:
