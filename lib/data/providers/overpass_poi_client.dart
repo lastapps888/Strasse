@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dio/dio.dart';
 import 'package:strasse/core/core.dart';
 import 'package:strasse/data/providers/geo_backend.dart';
@@ -31,6 +33,18 @@ class OverpassPoiClient {
   static const double maxSpanDeg = 0.12;
 
   bool get configured => endpoints.isNotEmpty;
+
+  static GeoBounds queryBounds(GeoBounds visible) {
+    final center = visible.center;
+    final halfLat = math.min(visible.latSpan / 2, maxSpanDeg / 2);
+    final halfLon = math.min(visible.lonSpan / 2, maxSpanDeg / 2);
+    return GeoBounds(
+      south: center.lat - halfLat,
+      west: center.lon - halfLon,
+      north: center.lat + halfLat,
+      east: center.lon + halfLon,
+    );
+  }
 
   static const _filters = <PoiKind, List<String>>{
     PoiKind.hotel: ['["tourism"~"^(hotel|hostel|guest_house|motel|apartment|chalet|camp_site)\$"]'],
@@ -69,15 +83,13 @@ class OverpassPoiClient {
     CancelToken? cancel,
   }) async {
     if (!configured) throw Failure.notConfigured('Les données routières (Overpass)');
-    if (b.latSpan > maxSpanDeg || b.lonSpan > maxSpanDeg) {
-      throw const Failure(FailureKind.client, 'Zoomez sur la carte pour afficher les établissements.', code: 'zoom_in');
-    }
-    final key = '${filters.join()}|${b.south.toStringAsFixed(2)},${b.west.toStringAsFixed(2)},${b.north.toStringAsFixed(2)},${b.east.toStringAsFixed(2)}|$limit';
+    final area = queryBounds(b);
+    final key = '${filters.join()}|${area.south.toStringAsFixed(3)},${area.west.toStringAsFixed(3)},${area.north.toStringAsFixed(3)},${area.east.toStringAsFixed(3)}|$limit';
     final cached = _cache.get(key);
     final center = from ?? b.center;
     if (cached != null) return _sorted(cached, center);
 
-    final query = buildQueryFor(filters, b, limit: limit, requireName: requireName);
+    final query = buildQueryFor(filters, area, limit: limit, requireName: requireName);
     final data = await FailoverRunner.run(endpoints, (i) => _gate.run(() async {
           try {
             final r = await _dio.post<Object>(
