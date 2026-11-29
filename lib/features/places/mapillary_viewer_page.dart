@@ -1,35 +1,65 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:strasse/data/providers/providers.dart';
 import 'package:strasse/domain/domain.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-/// Visualiseur Mapillary intégré à la fiche du lieu, avec un mode plein écran.
-class MapillaryViewerPage extends StatefulWidget {
+/// Visualiseur MapillaryJS intégré à la fiche du lieu, avec navigation et mode plein écran.
+/// Sans jeton client configuré, la page Mapillary standard reste disponible en solution de repli.
+class MapillaryViewerPage extends ConsumerStatefulWidget {
   const MapillaryViewerPage({super.key, required this.place, this.embedded = false});
 
   final Place place;
   final bool embedded;
 
   @override
-  State<MapillaryViewerPage> createState() => _MapillaryViewerPageState();
+  ConsumerState<MapillaryViewerPage> createState() => _MapillaryViewerPageState();
 }
 
-class _MapillaryViewerPageState extends State<MapillaryViewerPage> {
-  late final Uri _uri;
+class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
+  late final Uri _fallbackUri;
   late final WebViewController _controller;
   bool _loading = true;
+  bool _usingFallback = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _uri = Uri.https('www.mapillary.com', '/app/', {
+    _fallbackUri = Uri.https('www.mapillary.com', '/app/', {
       'lat': widget.place.point.lat.toStringAsFixed(7),
       'lng': widget.place.point.lon.toStringAsFixed(7),
       'z': '17',
     });
+    final token = ref.read(appConfigProvider).mapillaryAccessToken.trim();
+    _usingFallback = token.isEmpty;
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel(
+        'MapillaryStatus',
+        onMessageReceived: (message) {
+          if (!mounted) return;
+          final value = message.message;
+          setState(() {
+            if (value == 'ready') {
+              _loading = false;
+              _error = null;
+            } else if (value == 'no_images') {
+              _loading = false;
+              _error = 'Aucune image Mapillary disponible à moins de 50 mètres de ce point.';
+            } else if (value.startsWith('error:')) {
+              _loading = false;
+              final details = value.substring(6).trim();
+              _error = details.isEmpty
+                  ? 'Le visualiseur Mapillary n’a pas pu charger les images.'
+                  : details;
+            }
+          });
+        },
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (_) {
@@ -39,7 +69,7 @@ class _MapillaryViewerPageState extends State<MapillaryViewerPage> {
             });
           },
           onPageFinished: (_) {
-            if (mounted) setState(() => _loading = false);
+            if (_usingFallback && mounted) setState(() => _loading = false);
           },
           onWebResourceError: (error) {
             if (error.isForMainFrame == true && mounted) {
@@ -50,12 +80,104 @@ class _MapillaryViewerPageState extends State<MapillaryViewerPage> {
             }
           },
         ),
-      )
-      ..loadRequest(_uri);
+      );
+    if (_usingFallback) {
+      _controller.loadRequest(_fallbackUri);
+    } else {
+      _controller.loadHtmlString(_viewerHtml(token), baseUrl: 'https://www.mapillary.com/');
+    }
+  }
+
+  String _viewerHtml(String token) {
+    final tokenJson = jsonEncode(token);
+    final lat = widget.place.point.lat.toStringAsFixed(7);
+    final lon = widget.place.point.lon.toStringAsFixed(7);
+    return '''
+<!doctype html>
+<html lang="fr">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.css">
+<style>
+html,body,#mly{margin:0;width:100%;height:100%;overflow:hidden;background:#111;font-family:Arial,sans-serif}
+#mly{position:absolute;inset:0}
+#status{position:absolute;z-index:20;top:10px;left:10px;right:10px;text-align:center;color:#fff;background:#202124d9;border-radius:8px;padding:8px;font-size:13px}
+#controls{position:absolute;z-index:30;left:10px;bottom:14px;display:flex;gap:8px}
+#controls button{border:0;border-radius:24px;padding:10px 15px;background:#ffffffed;color:#151515;font-size:18px;font-weight:bold}
+#credit{position:absolute;z-index:30;right:8px;bottom:10px;padding:4px 7px;background:#111b;color:#fff;font-size:11px}
+#credit a{color:#fff}
+</style>
+<script src="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.js"></script>
+</head>
+<body>
+<div id="mly"></div>
+<div id="status">Recherche d’images de rue…</div>
+<div id="controls"><button onclick="move('Previous')" aria-label="Image précédente">‹</button><button onclick="move('Next')" aria-label="Image suivante">›</button></div>
+<div id="credit"><a href="https://www.mapillary.com/" target="_blank" rel="noopener">© Mapillary</a></div>
+<script>
+(function(){
+  const token = $tokenJson;
+  const lat = $lat;
+  const lng = $lon;
+  let viewer = null;
+  const status = (message) => {
+    document.getElementById('status').textContent = message;
+    if (window.MapillaryStatus) {
+      if (message === 'Prêt') MapillaryStatus.postMessage('ready');
+      if (message === 'Aucune image disponible à proximité') MapillaryStatus.postMessage('no_images');
+    }
+  };
+  window.onerror = function(message){
+    const value = 'error:' + String(message || 'Erreur JavaScript Mapillary');
+    if (window.MapillaryStatus) MapillaryStatus.postMessage(value);
+    document.getElementById('status').textContent = 'Le visualiseur Mapillary n’a pas pu démarrer.';
+  };
+  window.move = function(direction){
+    if (!viewer || !viewer.isNavigable) return;
+    const nav = mapillary.NavigationDirection[direction];
+    viewer.moveDir(nav).catch(function(){
+      document.getElementById('status').textContent = 'Pas d’image supplémentaire dans cette direction.';
+    });
+  };
+  async function start(){
+    if (!window.mapillary || !mapillary.Viewer) throw new Error('La bibliothèque MapillaryJS ne s’est pas chargée.');
+    const url = new URL('https://graph.mapillary.com/images');
+    url.searchParams.set('lat', String(lat));
+    url.searchParams.set('lng', String(lng));
+    url.searchParams.set('radius', '50');
+    url.searchParams.set('limit', '1');
+    url.searchParams.set('fields', 'id');
+    const response = await fetch(url.toString(), {headers:{Authorization:'OAuth ' + token}});
+    if (!response.ok) throw new Error('Mapillary API : HTTP ' + response.status);
+    const payload = await response.json();
+    const image = Array.isArray(payload.data) ? payload.data[0] : null;
+    if (!image || !image.id) {
+      status('Aucune image disponible à proximité');
+      return;
+    }
+    viewer = new mapillary.Viewer({
+      accessToken:token,
+      container:'mly',
+      component:{sequence:{visible:true}},
+    });
+    await viewer.moveTo(String(image.id));
+    status('Prêt');
+  }
+  start().catch(function(error){
+    const value = 'error:' + (error && error.message ? error.message : String(error));
+    document.getElementById('status').textContent = 'Impossible de charger les images Mapillary.';
+    if (window.MapillaryStatus) MapillaryStatus.postMessage(value);
+  });
+})();
+</script>
+</body>
+</html>
+''';
   }
 
   Future<void> _openInBrowser() async {
-    final opened = await launchUrl(_uri, mode: LaunchMode.externalApplication);
+    final opened = await launchUrl(_fallbackUri, mode: LaunchMode.externalApplication);
     if (!opened && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Impossible d’ouvrir Mapillary dans le navigateur.')),
@@ -107,9 +229,6 @@ class _MapillaryViewerPageState extends State<MapillaryViewerPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(Icons.streetview_rounded, size: 36),
-                    const SizedBox(height: 12),
-                    const Text('Les images de rue ne sont pas disponibles ici pour le moment.'),
-                    const SizedBox(height: 6),
                     Text(_error!, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
                     const SizedBox(height: 12),
                     FilledButton.icon(
@@ -118,7 +237,12 @@ class _MapillaryViewerPageState extends State<MapillaryViewerPage> {
                           _loading = true;
                           _error = null;
                         });
-                        _controller.reload();
+                        if (_usingFallback) {
+                          _controller.reload();
+                        } else {
+                          final token = ref.read(appConfigProvider).mapillaryAccessToken.trim();
+                          _controller.loadHtmlString(_viewerHtml(token), baseUrl: 'https://www.mapillary.com/');
+                        }
                       },
                       icon: const Icon(Icons.refresh_rounded),
                       label: const Text('Réessayer'),
