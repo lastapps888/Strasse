@@ -276,7 +276,7 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
     final (text, button) = switch (s) {
       MusicSource.spotify => ('Connectez votre compte Spotify. Strasse commande l\'application Spotify installée sur cet appareil (compte Premium requis) : l\'audio n\'est pas lu par Strasse.', 'Se connecter à Spotify'),
       MusicSource.appleMusic => ('Autorisez l\'accès à Apple Music. Un abonnement actif est nécessaire pour la lecture ; iOS 15 ou plus récent.', 'Autoriser Apple Music'),
-      MusicSource.deezer => ('Deezer propose ici la recherche et des extraits de 30 secondes, sans compte.', 'Utiliser Deezer'),
+      MusicSource.deezer => ('Parcourez le catalogue Deezer et écoutez les extraits disponibles.', 'Parcourir Deezer'),
       MusicSource.youtubeMusic => ('Connectez votre compte Google pour rechercher des vidéos musicales et consulter vos playlists YouTube. La lecture s’ouvre dans l’application YouTube Music.', 'Se connecter à Google'),
       MusicSource.local => ('Lisez les musiques de votre appareil. Rien n\'est envoyé sur Internet.', 'Autoriser l\'accès à la musique'),
     };
