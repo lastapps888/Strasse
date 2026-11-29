@@ -147,6 +147,113 @@ test('feedback transmet au fournisseur avec les secrets serveur et confirme son 
 });
 
 
+
+
+test('feedback envoie nativement avec Cloudflare Email Service sans clé Resend', async () => {
+  let sentMessage;
+  const response = await worker.fetch(new Request('https://x.test/v1/feedback', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.31' },
+    body: JSON.stringify({
+      message: 'Retour envoyé avec Cloudflare Email Service.',
+      replyTo: 'person@example.test',
+    }),
+  }), {
+    ...env,
+    FEEDBACK_TO: 'destination@example.test',
+    FEEDBACK_FROM: 'Strasse <retours@example.test>',
+    EMAIL: {
+      send: async (message) => {
+        sentMessage = message;
+        return { messageId: 'cf_email_test_123' };
+      },
+    },
+  });
+  const json = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(json.success, true);
+  assert.equal(sentMessage.to, 'destination@example.test');
+  assert.equal(sentMessage.from, 'Strasse <retours@example.test>');
+  assert.equal(sentMessage.replyTo, 'person@example.test');
+  assert.equal(sentMessage.text, 'Retour envoyé avec Cloudflare Email Service.');
+  assert.match(sentMessage.subject, /^Feedback \d{2}\/\d{2}\/\d{4}$/);
+});
+
+test('feedback ne confirme pas un échec Cloudflare Email Service', async () => {
+  const response = await worker.fetch(new Request('https://x.test/v1/feedback', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.32' },
+    body: JSON.stringify({ message: 'Ce message doit échouer sans acceptation.' }),
+  }), {
+    ...env,
+    FEEDBACK_TO: 'destination@example.test',
+    FEEDBACK_FROM: 'Strasse <retours@example.test>',
+    EMAIL: { send: async () => { throw new Error('E_RECIPIENT_NOT_ALLOWED'); } },
+  });
+  const json = await response.json();
+  assert.equal(response.status, 502);
+  assert.equal(json.success, undefined);
+  assert.equal(json.error.code, 'feedback_delivery_failed');
+});
+
+test('KartaView nearby validates coordinates and proxies its public imagery API', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestUrl;
+  globalThis.fetch = async (url) => {
+    requestUrl = new URL(String(url));
+    return new Response(JSON.stringify({
+      status: { apiCode: 600, apiMessage: 'Success' },
+      result: { data: [{ id: 'photo-1', sequenceId: '12345', lat: '48.85', lng: '2.35' }] },
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    let response = await worker.fetch(new Request('https://x.test/v1/kartaview/nearby?lat=200&lng=2.35'), env);
+    assert.equal(response.status, 400);
+
+    response = await worker.fetch(new Request('https://x.test/v1/kartaview/nearby?lat=48.85&lng=2.35&radius=500&zoomLevel=18', {
+      headers: { 'cf-connecting-ip': '203.0.113.33' },
+    }), env);
+    const json = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(json.status.apiCode, 600);
+    assert.equal(json.result.data[0].sequenceId, '12345');
+    assert.equal(requestUrl.hostname, 'api.openstreetcam.org');
+    assert.equal(requestUrl.pathname, '/2.0/photo/');
+    assert.equal(requestUrl.searchParams.get('lat'), '48.85');
+    assert.equal(requestUrl.searchParams.get('lng'), '2.35');
+    assert.equal(requestUrl.searchParams.get('join'), 'sequence');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('KartaView sequence photos validates the sequence ID and returns ordered frames', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestUrl;
+  globalThis.fetch = async (url) => {
+    requestUrl = new URL(String(url));
+    return new Response(JSON.stringify({
+      status: { apiCode: 600, apiMessage: 'Success' },
+      result: { data: [{ id: 'frame-1', sequenceId: '12345', fileurlProc: 'https://storage.example/frame.jpg' }] },
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    let response = await worker.fetch(new Request('https://x.test/v1/kartaview/sequences/not-a-number/photos'));
+    assert.equal(response.status, 400);
+
+    response = await worker.fetch(new Request('https://x.test/v1/kartaview/sequences/12345/photos?page=1', {
+      headers: { 'cf-connecting-ip': '203.0.113.34' },
+    }), env);
+    const json = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(json.result.data[0].id, 'frame-1');
+    assert.equal(requestUrl.searchParams.get('sequenceId'), '12345');
+    assert.equal(requestUrl.searchParams.get('itemsPerPage'), '150');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('Tripadvisor nearby validates request and refuses missing credentials', async () => {
   const request = (query, withKey = true) => worker.fetch(new Request('https://x.test/v1/tripadvisor/nearby?' + query), withKey ? { ...env, TRIPADVISOR_API_KEY: 'terra_test_key' } : env);
   let response = await request('lat=48.85&lon=2.35&category=RESTAURANT', false);
