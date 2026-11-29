@@ -42,6 +42,7 @@ import 'package:strasse/features/services/credentials_store.dart';
 import 'package:strasse/data/providers/poi_service.dart';
 import 'package:strasse/data/providers/place_info_service.dart';
 import 'package:strasse/data/providers/google_places_reviews_client.dart';
+import 'package:strasse/data/providers/tripadvisor_client.dart';
 import 'package:strasse/data/providers/strasse_cloud_backend.dart';
 import 'package:strasse/data/providers/search_ranking.dart';
 import 'package:strasse/features/navigation/speed_cameras.dart';
@@ -119,6 +120,21 @@ final placeReviewsProvider = FutureProvider.autoDispose.family<GooglePlaceReview
   final place = Place(id: 'google-review', name: k.$1, point: GeoPoint(k.$2, k.$3));
   return GooglePlacesReviewsClient(apiKey).forPlace(place);
 });
+
+
+/// Avis Tripadvisor Terra via le Worker Strasse ; la clé Terra n'est jamais embarquée dans l'application.
+final tripadvisorReviewsProvider = FutureProvider.autoDispose.family<
+    TripadvisorPlaceReviews?, (String, double, double, String?)>((ref, k) {
+  if ((k.$4 ?? '').isEmpty) return null;
+  final place = Place(
+    id: 'tripadvisor-review',
+    name: k.$1,
+    point: GeoPoint(k.$2, k.$3),
+    category: k.$4,
+  );
+  return TripadvisorClient().forPlace(place);
+});
+
 
 final poiServiceProvider = Provider<PoiService>((ref) {
   return PoiService.fromResolver(ref.watch(providerResolverProvider));
