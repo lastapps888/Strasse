@@ -154,9 +154,16 @@ test('Tripadvisor nearby validates request and refuses missing credentials', asy
   assert.equal(response.status, 503);
   assert.equal(json.error.code, 'tripadvisor_not_configured');
 
+  response = await request('lon=2.35&category=RESTAURANT');
+  assert.equal(response.status, 400);
+
   response = await request('lat=200&lon=2.35&category=RESTAURANT');
   assert.equal(response.status, 400);
   assert.equal((await response.json()).error.code, 'bad_coordinates');
+
+  response = await request('lat=48.85&lon=2.35&radius=9&category=RESTAURANT');
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.code, 'bad_radius');
 
   response = await request('lat=48.85&lon=2.35&category=OTHER');
   assert.equal(response.status, 400);
