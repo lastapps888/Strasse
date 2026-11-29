@@ -15,3 +15,6 @@ database_id = "REMPLACER_PAR_L_ID_D1"
 #   npx wrangler secret put FEEDBACK_TO
 #   npx wrangler secret put FEEDBACK_FROM
 # FEEDBACK_FROM doit utiliser un domaine expéditeur vérifié chez Resend.
+# Clé facultative pour les avis Tripadvisor Terra :
+#   npx wrangler secret put TRIPADVISOR_API_KEY
+# Ne jamais placer cette clé dans l'application mobile ou dans ce fichier.
