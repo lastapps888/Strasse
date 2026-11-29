@@ -36,8 +36,9 @@ class OverpassPoiClient {
 
   static GeoBounds queryBounds(GeoBounds visible) {
     final center = visible.center;
-    final halfLat = math.min(visible.latSpan / 2, maxSpanDeg / 2);
-    final halfLon = math.min(visible.lonSpan / 2, maxSpanDeg / 2);
+    final maxHalfSpan = (maxSpanDeg - 1e-6) / 2;
+    final halfLat = math.min(visible.latSpan / 2, maxHalfSpan);
+    final halfLon = math.min(visible.lonSpan / 2, maxHalfSpan);
     return GeoBounds(
       south: center.lat - halfLat,
       west: center.lon - halfLon,
