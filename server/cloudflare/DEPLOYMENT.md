@@ -54,7 +54,11 @@ npx wrangler secret put TRIPADVISOR_API_KEY
 
 La clé n'est pas utilisée dans l'application Flutter. Terra limite les lieux et les quotas selon le forfait ; une fiche publique Tripadvisor peut donc ne pas être renvoyée si le lieu n'est pas autorisé pour le compte. L'absence de clé laisse la fonction désactivée sans bloquer la navigation.
 
-## 4. Déployer et vérifier
+## 4. KartaView
+
+La route de visualisation publique KartaView est intégrée au Worker et ne demande aucune clé API. Elle relaie uniquement les recherches géographiques et les photos d'une séquence, avec une limite de fréquence par adresse IP. L'application utilise KartaView automatiquement lorsque le jeton Mapillary n'est pas renseigné ou qu'aucune image Mapillary n'est disponible.
+
+## 5. Déployer et vérifier
 
 ```bash
 npm run deploy
