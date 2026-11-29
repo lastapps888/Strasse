@@ -240,6 +240,10 @@ query StrassePlan(
       scheduledDeparture: _time(stop['scheduledDeparture'] ?? stop['scheduledDepartureTime']),
       track: (stop['track'] ?? stop['platformCode'])?.toString(),
       cancelled: stop['cancelled'] == true,
+      realTime: _time(stop['arrival'] ?? stop['arrivalTime']) != null &&
+              _time(stop['arrival'] ?? stop['arrivalTime']) != _time(stop['scheduledArrival'] ?? stop['scheduledArrivalTime']) ||
+          _time(stop['departure'] ?? stop['departureTime']) != null &&
+              _time(stop['departure'] ?? stop['departureTime']) != _time(stop['scheduledDeparture'] ?? stop['scheduledDepartureTime']),
     );
   }
 
@@ -276,6 +280,7 @@ query StrassePlan(
       scheduledDeparture: scheduledDeparture,
       track: stop['platformCode']?.toString(),
       cancelled: realTime is Map && realTime['canceled'] == true,
+      realTime: actualArrival != null || actualDeparture != null,
     );
   }
 
@@ -326,8 +331,7 @@ query StrassePlan(
         agency: agency is Map ? agency['name']?.toString() : null,
         routeColor: route?['color']?.toString(),
         routeTextColor: route?['textColor']?.toString(),
-        realTime: start.realTime || end.realTime || allCalls.any((call) =>
-            call.arrival != call.scheduledArrival || call.departure != call.scheduledDeparture),
+        realTime: start.realTime || end.realTime || allCalls.any((call) => call.realTime),
         tripId: leg['tripOnServiceDate'] is Map
             ? (leg['tripOnServiceDate'] as Map)['gtfsId']?.toString()
             : null,
