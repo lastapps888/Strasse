@@ -192,6 +192,87 @@ const routes = {
     return reply(reportJson(row), 201);
   },
 
+  async tripadvisorNearby(request, env, url) {
+    if (!env.TRIPADVISOR_API_KEY) {
+      return fail(503, 'Le service Tripadvisor n’est pas configuré sur le serveur Strasse.', 'tripadvisor_not_configured');
+    }
+
+    const lat = Number(url.searchParams.get('lat'));
+    const lon = Number(url.searchParams.get('lon'));
+    const radius = Number(url.searchParams.get('radius') || '1');
+    const category = (url.searchParams.get('category') || 'ATTRACTION').toUpperCase();
+    const locale = url.searchParams.get('locale') || 'fr-FR';
+    const allowedCategories = new Set(['RESTAURANT', 'HOTEL', 'ATTRACTION']);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+      return fail(400, 'Coordonnées géographiques invalides.', 'bad_coordinates');
+    }
+    if (!Number.isFinite(radius) || radius <= 0 || radius > 8) {
+      return fail(400, 'Le rayon doit être compris entre 0 et 8 km.', 'bad_radius');
+    }
+    if (!allowedCategories.has(category)) {
+      return fail(400, 'Catégorie Tripadvisor invalide.', 'bad_category');
+    }
+    if (!/^[a-z]{2}(?:-[A-Z]{2})?$/.test(locale)) {
+      return fail(400, 'Langue Tripadvisor invalide.', 'bad_locale');
+    }
+
+    const requestedSize = Number(url.searchParams.get('size') || 20);
+    const size = Number.isInteger(requestedSize) ? Math.max(1, Math.min(20, requestedSize)) : 20;
+    const upstreamUrl = new URL('https://terra.tripadvisor.com/api/locations/nearby');
+    upstreamUrl.search = new URLSearchParams({
+      version: '1', lat: String(lat), lon: String(lon), radius: String(radius),
+      unit: 'KM', category, locale, sort: 'distance,asc',
+      size: String(size), page: '1', include_photo: 'true',
+    }).toString();
+    try {
+      const upstream = await fetch(upstreamUrl, {
+        headers: { 'X-API-Key': env.TRIPADVISOR_API_KEY, Accept: 'application/json' },
+      });
+      const payload = await upstream.json();
+      if (!upstream.ok) {
+        const status = upstream.status === 429 ? 503 : 502;
+        return fail(status, 'Tripadvisor n’a pas accepté la recherche. Vérifiez l’accès Terra et les lieux autorisés.', 'tripadvisor_upstream_error');
+      }
+      return reply({ data: Array.isArray(payload?.data) ? payload.data : [], meta: payload?.meta ?? null });
+    } catch (_) {
+      return fail(502, 'Le service Tripadvisor est momentanément injoignable.', 'tripadvisor_unreachable');
+    }
+  },
+
+  async tripadvisorReviews(request, env, url, locationId) {
+    if (!env.TRIPADVISOR_API_KEY) {
+      return fail(503, 'Le service Tripadvisor n’est pas configuré sur le serveur Strasse.', 'tripadvisor_not_configured');
+    }
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(locationId)) {
+      return fail(400, 'Identifiant Tripadvisor invalide.', 'bad_location_id');
+    }
+    const language = url.searchParams.get('language') || 'fr';
+    if (!/^[a-z]{2}$/.test(language)) {
+      return fail(400, 'Langue Tripadvisor invalide.', 'bad_locale');
+    }
+    const requestedSize = Number(url.searchParams.get('size') || 5);
+    const requestedPage = Number(url.searchParams.get('page') || 1);
+    const size = Number.isInteger(requestedSize) ? Math.max(1, Math.min(10, requestedSize)) : 5;
+    const page = Number.isInteger(requestedPage) ? Math.max(1, Math.min(100, requestedPage)) : 1;
+    const upstreamUrl = new URL(\`https://terra.tripadvisor.com/api/locations/\${encodeURIComponent(locationId)}/reviews\`);
+    upstreamUrl.search = new URLSearchParams({
+      version: '1', language, size: String(size), page: String(page), sort_by: 'MOST_RECENT',
+    }).toString();
+    try {
+      const upstream = await fetch(upstreamUrl, {
+        headers: { 'X-API-Key': env.TRIPADVISOR_API_KEY, Accept: 'application/json' },
+      });
+      const payload = await upstream.json();
+      if (!upstream.ok) {
+        const status = upstream.status === 429 ? 503 : 502;
+        return fail(status, 'Tripadvisor n’a pas accepté la récupération des avis. Vérifiez le forfait et les droits Terra.', 'tripadvisor_upstream_error');
+      }
+      return reply({ data: Array.isArray(payload?.data) ? payload.data : [], meta: payload?.meta ?? null });
+    } catch (_) {
+      return fail(502, 'Le service Tripadvisor est momentanément injoignable.', 'tripadvisor_unreachable');
+    }
+  },
+
   async feedback(request, env) {
     const input = await body(request);
     if (!input || typeof input.message !== 'string') return fail(400, 'Message invalide.', 'bad_request');
@@ -274,6 +355,9 @@ export default {
     try {
       if (m === 'OPTIONS') return new Response(null, { status: 204 });
       if (url.pathname === '/v1/health') return reply({ ok: true });
+      if (m === 'GET' && url.pathname === '/v1/tripadvisor/nearby') return await routes.tripadvisorNearby(request, env, url);
+      const tripadvisorReviews = url.pathname.match(/^\/v1\/tripadvisor\/locations\/([^/]+)\/reviews$/);
+      if (m === 'GET' && tripadvisorReviews) return await routes.tripadvisorReviews(request, env, url, tripadvisorReviews[1]);
       if (m === 'POST' && url.pathname === '/v1/feedback') return await routes.feedback(request, env);
       if (m === 'POST' && url.pathname === '/v1/auth/register') return await routes.register(request, env);
       if (m === 'POST' && url.pathname === '/v1/auth/login') return await routes.login(request, env);
