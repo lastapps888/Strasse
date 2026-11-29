@@ -58,6 +58,7 @@ class OtpTransitRouter implements TransitRouter {
           'date': '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}',
           'time': formatClock(t),
           'numItineraries': 4,
+          'showIntermediateStops': true,
           'locale': 'fr',
         },
       );
@@ -72,41 +73,100 @@ class OtpTransitRouter implements TransitRouter {
     }
   }
 
-  /// Analyse la réponse OTP (méthode statique pour être testée sans réseau).
+  static DateTime? _time(Object? value) {
+    if (value is num) return DateTime.fromMillisecondsSinceEpoch(value.toInt());
+    if (value is String) return DateTime.tryParse(value);
+    return null;
+  }
+
+  static TransitCall? _parseCall(Object? value) {
+    if (value is! Map) return null;
+    final stop = Map<String, dynamic>.from(value);
+    final lat = stop['lat'], lon = stop['lon'];
+    if (lat is! num || lon is! num) return null;
+    return TransitCall(
+      name: (stop['name'] as String?) ?? '',
+      point: GeoPoint(lat.toDouble(), lon.toDouble()),
+      stopId: (stop['stopId'] ?? stop['id'])?.toString(),
+      arrival: _time(stop['arrival'] ?? stop['arrivalTime']),
+      departure: _time(stop['departure'] ?? stop['departureTime']),
+      scheduledArrival: _time(stop['scheduledArrival'] ?? stop['scheduledArrivalTime']),
+      scheduledDeparture: _time(stop['scheduledDeparture'] ?? stop['scheduledDepartureTime']),
+      track: (stop['track'] ?? stop['platformCode'])?.toString(),
+      cancelled: stop['cancelled'] == true,
+    );
+  }
+
+  /// Parse the legacy OTP trip-plan response.
   static List<TransitItinerary> parse(Map<String, dynamic> json) {
-    final its = ((json['plan'] as Map?)?['itineraries'] as List?) ?? const [];
-    DateTime ms(Object? v) => DateTime.fromMillisecondsSinceEpoch((v as num).toInt());
+    final rawPlan = json['plan'];
+    final itineraries = rawPlan is Map ? rawPlan['itineraries'] : null;
     final out = <TransitItinerary>[];
-    for (final raw in its) {
-      final it = Map<String, dynamic>.from(raw as Map);
+    for (final rawItinerary in (itineraries as List?) ?? const []) {
+      if (rawItinerary is! Map) continue;
+      final itinerary = Map<String, dynamic>.from(rawItinerary);
       final legs = <TransitLeg>[];
-      for (final l in (it['legs'] as List?) ?? const []) {
-        final leg = Map<String, dynamic>.from(l as Map);
-        final from = Map<String, dynamic>.from(leg['from'] as Map);
-        final to = Map<String, dynamic>.from(leg['to'] as Map);
-        final geom = (leg['legGeometry'] as Map?)?['points'] as String?;
-        legs.add(TransitLeg(
-          mode: (leg['mode'] as String?) ?? 'WALK',
-          from: GeoPoint((from['lat'] as num).toDouble(), (from['lon'] as num).toDouble()),
-          to: GeoPoint((to['lat'] as num).toDouble(), (to['lon'] as num).toDouble()),
-          fromName: (from['name'] as String?) ?? '',
-          toName: (to['name'] as String?) ?? '',
-          start: ms(leg['startTime']),
-          end: ms(leg['endTime']),
-          distanceM: (leg['distance'] as num?)?.toDouble() ?? 0,
-          shape: geom == null ? const [] : decodePolyline(geom, precision: 5),
-          routeName: (leg['routeShortName'] as String?) ?? (leg['route'] as String?),
-          headsign: leg['headsign'] as String?,
-          agency: leg['agencyName'] as String?,
-        ));
+      for (final rawLeg in (itinerary['legs'] as List?) ?? const []) {
+        if (rawLeg is! Map) continue;
+        try {
+          final leg = Map<String, dynamic>.from(rawLeg);
+          final from = leg['from'] is Map ? Map<String, dynamic>.from(leg['from'] as Map) : null;
+          final to = leg['to'] is Map ? Map<String, dynamic>.from(leg['to'] as Map) : null;
+          if (from == null || to == null) continue;
+          final fromLat = from['lat'], fromLon = from['lon'];
+          final toLat = to['lat'], toLon = to['lon'];
+          if (fromLat is! num || fromLon is! num || toLat is! num || toLon is! num) continue;
+          final start = _time(leg['startTime']);
+          final end = _time(leg['endTime']);
+          if (start == null || end == null) continue;
+          final geometry = leg['legGeometry'] is Map ? (leg['legGeometry'] as Map)['points'] : null;
+          final route = leg['route'];
+          final routeName = (leg['routeShortName'] as String?) ??
+              (route is String ? route : (route is Map ? route['shortName']?.toString() : null));
+          final intermediateStops = <TransitCall>[
+            for (final rawStop in (leg['intermediateStops'] as List?) ?? const [])
+              if (_parseCall(rawStop) case final stop?) stop,
+          ];
+          legs.add(TransitLeg(
+            mode: (leg['mode'] as String?) ?? 'WALK',
+            from: GeoPoint(fromLat.toDouble(), fromLon.toDouble()),
+            to: GeoPoint(toLat.toDouble(), toLon.toDouble()),
+            fromName: (from['name'] as String?) ?? '',
+            toName: (to['name'] as String?) ?? '',
+            start: start,
+            end: end,
+            distanceM: (leg['distance'] as num?)?.toDouble() ?? 0,
+            shape: geometry is String ? decodePolyline(geometry, precision: 5) : const [],
+            routeName: routeName,
+            headsign: leg['headsign'] as String?,
+            agency: leg['agencyName'] as String?,
+            routeColor: leg['routeColor'] as String?,
+            routeTextColor: leg['routeTextColor'] as String?,
+            realTime: leg['realTime'] == true,
+            cancelled: leg['cancelled'] == true,
+            tripId: leg['tripId']?.toString(),
+            fromStopId: from['stopId']?.toString(),
+            toStopId: to['stopId']?.toString(),
+            fromTrack: (from['track'] ?? from['platformCode'])?.toString(),
+            toTrack: (to['track'] ?? to['platformCode'])?.toString(),
+            intermediateStops: intermediateStops,
+            scheduledStart: _time(leg['scheduledStartTime'] ?? from['scheduledDeparture']),
+            scheduledEnd: _time(leg['scheduledEndTime'] ?? to['scheduledArrival']),
+          ));
+        } catch (_) {
+          continue;
+        }
       }
       if (legs.isEmpty) continue;
+      final start = _time(itinerary['startTime']) ?? legs.first.start;
+      final end = _time(itinerary['endTime']) ?? legs.last.end;
       out.add(TransitItinerary(
-        start: ms(it['startTime']),
-        end: ms(it['endTime']),
+        start: start,
+        end: end,
         legs: legs,
-        transfers: (it['transfers'] as num?)?.toInt() ?? 0,
-        walkDistanceM: (it['walkDistance'] as num?)?.toDouble() ?? 0,
+        transfers: (itinerary['transfers'] as num?)?.toInt() ?? 0,
+        walkDistanceM: (itinerary['walkDistance'] as num?)?.toDouble() ??
+            legs.where((leg) => leg.isWalk).fold(0.0, (total, leg) => total + leg.distanceM),
       ));
     }
     return out;
