@@ -7,7 +7,7 @@ import 'package:strasse/core/i18n/app_language.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('les six langues Beta 6 font partie des langues prises en charge', () {
+  test('les six langues supplémentaires font partie des langues prises en charge', () {
     for (final language in [
       AppLanguage.vi,
       AppLanguage.hi,
