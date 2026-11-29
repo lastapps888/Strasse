@@ -1,11 +1,6 @@
 import 'package:strasse/core/config/app_config.dart';
 import 'package:strasse/features/services/provider_models.dart';
 
-/// Catalogue des fournisseurs intégrés. Le fournisseur « recommandé » de chaque catégorie est celui choisi par défaut :
-/// meilleur compromis gratuité / fonctionnalités / usage autorisé en application mobile / vie privée.
-///
-/// Les adresses ci-dessous sont celles de la documentation de chaque service. Leur disponibilité réelle est vérifiable
-/// dans l'application avec le bouton « Tester » ; elles n'ont pas pu être interrogées lors de la rédaction du code.
 class ProviderCatalog {
   const ProviderCatalog._();
 
@@ -208,21 +203,6 @@ class ProviderCatalog {
       features: ['POST /route', 'GET /status', 'Alternatives', 'Profils auto, camion, moto, vélo, marche'],
       fallbackGroup: 'valhalla',
     ),
-    ServiceProvider(
-      id: 'valhalla-fossgis-2',
-      category: ServiceCategory.routing,
-      name: 'Valhalla — FOSSGIS (adresse secondaire)',
-      description: 'Seconde adresse du service FOSSGIS, utilisée en secours.',
-      baseUrl: 'https://valhalla.openstreetmap.de',
-      adapter: 'valhalla',
-      license: 'Logiciel MIT ; données © contributeurs OpenStreetMap (ODbL).',
-      termsUrl: 'https://valhalla.openstreetmap.de/',
-      docUrl: 'https://valhalla.github.io/valhalla/',
-      limits: 'À vérifier avec « Tester » : cette adresse peut ne servir que l\'interface de démonstration.',
-      features: ['POST /route'],
-      fallbackGroup: 'valhalla',
-    ),
-
     // ------------------------------------------------------------------ Overpass
     ServiceProvider(
       id: 'overpass-de',
