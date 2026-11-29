@@ -264,7 +264,7 @@ const routes = {
     const requestedPage = Number(url.searchParams.get('page') || 1);
     const size = Number.isInteger(requestedSize) ? Math.max(1, Math.min(10, requestedSize)) : 5;
     const page = Number.isInteger(requestedPage) ? Math.max(1, Math.min(100, requestedPage)) : 1;
-    const upstreamUrl = new URL(\`https://terra.tripadvisor.com/api/locations/\${encodeURIComponent(locationId)}/reviews\`);
+    const upstreamUrl = new URL(`https://terra.tripadvisor.com/api/locations/${encodeURIComponent(locationId)}/reviews`);
     upstreamUrl.search = new URLSearchParams({
       version: '1', language, size: String(size), page: String(page), sort_by: 'MOST_RECENT',
     }).toString();
