@@ -2,13 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:strasse/core/config/app_config.dart';
 import 'package:strasse/data/providers/providers.dart';
 import 'package:strasse/domain/domain.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-/// Visualiseur MapillaryJS intégré à la fiche du lieu, avec navigation et mode plein écran.
-/// Sans jeton client configuré, la page Mapillary standard reste disponible en solution de repli.
+/// MapillaryJS lorsque son jeton est configuré, KartaView public dans le cas contraire
+/// ou lorsque Mapillary ne possède pas d'image pour le point demandé.
 class MapillaryViewerPage extends ConsumerStatefulWidget {
   const MapillaryViewerPage({super.key, required this.place, this.embedded = false});
 
@@ -20,75 +21,102 @@ class MapillaryViewerPage extends ConsumerStatefulWidget {
 }
 
 class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
-  late final Uri _fallbackUri;
+  late final Uri _browserUri;
   late final WebViewController _controller;
   bool _loading = true;
-  bool _usingFallback = false;
+  bool _usingKartaView = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _fallbackUri = Uri.https('www.mapillary.com', '/app/', {
-      'lat': widget.place.point.lat.toStringAsFixed(7),
-      'lng': widget.place.point.lon.toStringAsFixed(7),
-      'z': '17',
-    });
+    final lat = widget.place.point.lat.toStringAsFixed(7);
+    final lon = widget.place.point.lon.toStringAsFixed(7);
+    _browserUri = Uri.parse('https://kartaview.org/map/@' + lat + ',' + lon + ',15z');
+
     final token = ref.read(appConfigProvider).mapillaryAccessToken.trim();
-    _usingFallback = token.isEmpty;
+    _usingKartaView = token.isEmpty;
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel(
-        'MapillaryStatus',
+        'StreetViewerStatus',
         onMessageReceived: (message) {
           if (!mounted) return;
           final value = message.message;
-          setState(() {
-            if (value == 'ready') {
+          if (value == 'ready') {
+            setState(() {
               _loading = false;
               _error = null;
-            } else if (value == 'no_images') {
-              _loading = false;
-              _error = 'Aucune image Mapillary disponible à moins de 50 mètres de ce point.';
-            } else if (value.startsWith('error:')) {
-              _loading = false;
-              final details = value.substring(6).trim();
-              _error = details.isEmpty
-                  ? 'Le visualiseur Mapillary n’a pas pu charger les images.'
-                  : details;
+            });
+          } else if (value == 'no_images') {
+            if (!_usingKartaView) {
+              _loadKartaView();
+            } else {
+              setState(() {
+                _loading = false;
+                _error = 'Aucune image publique KartaView n’a été trouvée près de ce point.';
+              });
             }
-          });
+          } else if (value.startsWith('error:')) {
+            if (!_usingKartaView) {
+              _loadKartaView();
+            } else {
+              setState(() {
+                _loading = false;
+                _error = value.substring(6).trim().isEmpty
+                    ? 'Le visualiseur KartaView n’a pas pu charger les images.'
+                    : value.substring(6).trim();
+              });
+            }
+          }
         },
       )
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (_) {
-            if (mounted) setState(() {
-              _loading = true;
-              _error = null;
-            });
+            if (mounted) {
+              setState(() {
+                _loading = true;
+                _error = null;
+              });
+            }
           },
           onPageFinished: (_) {
-            if (_usingFallback && mounted) setState(() => _loading = false);
+            // Le chargement des images est asynchrone : le canal JS signale le vrai résultat.
           },
           onWebResourceError: (error) {
             if (error.isForMainFrame == true && mounted) {
-              setState(() {
-                _loading = false;
-                _error = error.description;
-              });
+              if (!_usingKartaView) {
+                _loadKartaView();
+              } else {
+                setState(() {
+                  _loading = false;
+                  _error = error.description;
+                });
+              }
             }
           },
         ),
       );
-    if (_usingFallback) {
-      _controller.loadRequest(_fallbackUri);
+
+    if (_usingKartaView) {
+      _controller.loadHtmlString(_kartaViewHtml(), baseUrl: AppConfig.strasseServerUrl);
     } else {
-      _controller.loadHtmlString(_viewerHtml(token), baseUrl: 'https://www.mapillary.com/');
+      _controller.loadHtmlString(_mapillaryHtml(token), baseUrl: 'https://www.mapillary.com/');
     }
   }
 
-  String _viewerHtml(String token) {
+  void _loadKartaView() {
+    if (!mounted) return;
+    setState(() {
+      _usingKartaView = true;
+      _loading = true;
+      _error = null;
+    });
+    _controller.loadHtmlString(_kartaViewHtml(), baseUrl: AppConfig.strasseServerUrl);
+  }
+
+  String _mapillaryHtml(String token) {
     final tokenJson = jsonEncode(token);
     final lat = widget.place.point.lat.toStringAsFixed(7);
     final lon = widget.place.point.lon.toStringAsFixed(7);
@@ -112,7 +140,7 @@ html,body,#mly{margin:0;width:100%;height:100%;overflow:hidden;background:#111;f
 </head>
 <body>
 <div id="mly"></div>
-<div id="status">Recherche d’images de rue…</div>
+<div id="status">Recherche d’images Mapillary…</div>
 <div id="controls"><button onclick="move('Previous')" aria-label="Image précédente">‹</button><button onclick="move('Next')" aria-label="Image suivante">›</button></div>
 <div id="credit"><a href="https://www.mapillary.com/" target="_blank" rel="noopener">© Mapillary</a></div>
 <script>
@@ -121,18 +149,8 @@ html,body,#mly{margin:0;width:100%;height:100%;overflow:hidden;background:#111;f
   const lat = $lat;
   const lng = $lon;
   let viewer = null;
-  const status = (message) => {
-    document.getElementById('status').textContent = message;
-    if (window.MapillaryStatus) {
-      if (message === 'Prêt') MapillaryStatus.postMessage('ready');
-      if (message === 'Aucune image disponible à proximité') MapillaryStatus.postMessage('no_images');
-    }
-  };
-  window.onerror = function(message){
-    const value = 'error:' + String(message || 'Erreur JavaScript Mapillary');
-    if (window.MapillaryStatus) MapillaryStatus.postMessage(value);
-    document.getElementById('status').textContent = 'Le visualiseur Mapillary n’a pas pu démarrer.';
-  };
+  const post = (value) => { if (window.StreetViewerStatus) StreetViewerStatus.postMessage(value); };
+  window.onerror = function(message){ post('error:' + String(message || 'Erreur JavaScript Mapillary')); };
   window.move = function(direction){
     if (!viewer || !viewer.isNavigable) return;
     const nav = mapillary.NavigationDirection[direction];
@@ -153,7 +171,8 @@ html,body,#mly{margin:0;width:100%;height:100%;overflow:hidden;background:#111;f
     const payload = await response.json();
     const image = Array.isArray(payload.data) ? payload.data[0] : null;
     if (!image || !image.id) {
-      status('Aucune image disponible à proximité');
+      document.getElementById('status').textContent = 'Aucune image Mapillary : recherche sur KartaView…';
+      post('no_images');
       return;
     }
     viewer = new mapillary.Viewer({
@@ -162,12 +181,166 @@ html,body,#mly{margin:0;width:100%;height:100%;overflow:hidden;background:#111;f
       component:{sequence:{visible:true}},
     });
     await viewer.moveTo(String(image.id));
-    status('Prêt');
+    document.getElementById('status').textContent = '© Mapillary';
+    post('ready');
   }
   start().catch(function(error){
-    const value = 'error:' + (error && error.message ? error.message : String(error));
-    document.getElementById('status').textContent = 'Impossible de charger les images Mapillary.';
-    if (window.MapillaryStatus) MapillaryStatus.postMessage(value);
+    document.getElementById('status').textContent = 'Mapillary indisponible : recherche sur KartaView…';
+    post('error:' + (error && error.message ? error.message : String(error)));
+  });
+})();
+</script>
+</body>
+</html>
+''';
+  }
+
+  String _kartaViewHtml() {
+    final apiBaseJson = jsonEncode(AppConfig.strasseServerUrl);
+    final lat = widget.place.point.lat.toStringAsFixed(7);
+    final lon = widget.place.point.lon.toStringAsFixed(7);
+    return '''
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
+<script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
+<style>
+html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#111;font-family:Arial,sans-serif}
+#viewer{position:absolute;inset:0}
+#status{position:absolute;z-index:20;top:10px;left:10px;right:10px;text-align:center;color:#fff;background:#202124d9;border-radius:8px;padding:8px;font-size:12px}
+#controls{position:absolute;z-index:30;left:10px;right:10px;bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+#controls button{pointer-events:auto;border:0;border-radius:24px;padding:10px 18px;background:#ffffffed;color:#151515;font-size:18px;font-weight:bold}
+#credit{position:absolute;z-index:30;right:8px;bottom:10px;padding:4px 7px;background:#111b;color:#fff;font-size:10px}
+#credit a{color:#fff}
+#flat{width:100%;height:100%;object-fit:contain;display:none}
+</style>
+</head>
+<body>
+<div id="viewer"><img id="flat" alt="Photo de rue KartaView"></div>
+<div id="status">Recherche d’images de rue KartaView…</div>
+<div id="controls">
+  <button onclick="move(-1)" aria-label="Image précédente">‹</button>
+  <button onclick="move(1)" aria-label="Image suivante">›</button>
+</div>
+<div id="credit"><a href="https://kartaview.org/terms" target="_blank" rel="noopener">© Grab and KartaView contributors · CC BY-SA 4.0</a></div>
+<script>
+(function(){
+  const apiBase = $apiBaseJson;
+  const lat = $lat;
+  const lng = $lon;
+  let images = [];
+  let index = 0;
+  let sphere = null;
+  const post = (value) => { if (window.StreetViewerStatus) StreetViewerStatus.postMessage(value); };
+  const status = (message) => { document.getElementById('status').textContent = message; };
+
+  async function getJson(path) {
+    const response = await fetch(apiBase + path, {headers:{Accept:'application/json'}});
+    const payload = await response.json();
+    if (!response.ok || payload.error) {
+      throw new Error(payload.error && payload.error.message ? payload.error.message : 'HTTP ' + response.status);
+    }
+    return payload;
+  }
+
+  function asArray(value) {
+    if (Array.isArray(value)) return value;
+    if (value && typeof value === 'object') return [value];
+    return [];
+  }
+
+  function imageUrl(photo) {
+    const candidates = [photo.fileurlProc, photo.fileUrl, photo.fileurlTh, photo.fileurlLTh, photo.fileurl];
+    for (const candidate of candidates) {
+      if (typeof candidate === 'string' && candidate.startsWith('https://')) {
+        return candidate.replace('[[sizeprefix]]', 'lth');
+      }
+    }
+    return null;
+  }
+
+  function setPhoto(next) {
+    if (!images.length) return;
+    index = (next + images.length) % images.length;
+    const photo = images[index];
+    const url = imageUrl(photo);
+    if (!url) {
+      status('Cette image KartaView ne possède pas de lien exploitable.');
+      return;
+    }
+    const date = photo.shotDate || photo.dateAdded || 'date inconnue';
+    const heading = Number(photo.heading);
+    const suffix = Number.isFinite(heading) ? ' · cap ' + Math.round(heading) + '°' : '';
+    status('KartaView · image ' + (index + 1) + '/' + images.length + ' · ' + date + suffix);
+
+    const isSphere = String(photo.projection || '').toUpperCase() === 'SPHERE' ||
+      Number(photo.fieldOfView) >= 300;
+    if (isSphere && window.pannellum) {
+      document.getElementById('flat').style.display = 'none';
+      if (sphere) {
+        try { sphere.destroy(); } catch (_) {}
+        sphere = null;
+      }
+      document.getElementById('viewer').innerHTML = '<div id="pano" style="position:absolute;inset:0"></div><img id="flat" alt="Photo de rue KartaView" style="display:none">';
+      sphere = window.pannellum.viewer('pano', {
+        type:'equirectangular',
+        panorama:url,
+        autoLoad:true,
+        compass:true,
+        showZoomCtrl:true,
+        hfov:100,
+      });
+    } else {
+      if (sphere) {
+        try { sphere.destroy(); } catch (_) {}
+        sphere = null;
+      }
+      document.getElementById('viewer').innerHTML = '<img id="flat" alt="Photo de rue KartaView" style="width:100%;height:100%;object-fit:contain">';
+      document.getElementById('flat').src = url;
+    }
+  }
+
+  window.move = function(delta) { setPhoto(index + delta); };
+
+  async function start() {
+    if (!window.pannellum) throw new Error('Le visualiseur 360° ne s’est pas chargé.');
+    const nearbyPath = '/v1/kartaview/nearby?lat=' + encodeURIComponent(lat) +
+      '&lng=' + encodeURIComponent(lng) + '&radius=500&zoomLevel=18';
+    const nearby = await getJson(nearbyPath);
+    const nearbyItems = asArray(nearby.result && nearby.result.data);
+    const sequences = [];
+    for (const item of nearbyItems) {
+      const sequenceId = item.sequenceId || item.sequence_id ||
+        (item.sequence && (item.sequence.id || item.sequence.sequenceId));
+      if (sequenceId && !sequences.includes(String(sequenceId))) sequences.push(String(sequenceId));
+    }
+    if (!sequences.length && nearbyItems.some(imageUrl)) {
+      images = nearbyItems;
+    } else {
+      if (!sequences.length) {
+        post('no_images');
+        status('Aucune image KartaView disponible à proximité.');
+        return;
+      }
+      const sequencePath = '/v1/kartaview/sequences/' + encodeURIComponent(sequences[0]) + '/photos?page=1';
+      const sequence = await getJson(sequencePath);
+      images = asArray(sequence.result && sequence.result.data).filter((photo) => imageUrl(photo));
+    }
+    if (!images.length) {
+      post('no_images');
+      status('Aucune photo exploitable pour cette séquence.');
+      return;
+    }
+    setPhoto(0);
+    post('ready');
+  }
+
+  start().catch(function(error) {
+    status('Impossible de charger KartaView : ' + (error && error.message ? error.message : String(error)));
+    post('error:' + (error && error.message ? error.message : String(error)));
   });
 })();
 </script>
@@ -177,10 +350,10 @@ html,body,#mly{margin:0;width:100%;height:100%;overflow:hidden;background:#111;f
   }
 
   Future<void> _openInBrowser() async {
-    final opened = await launchUrl(_fallbackUri, mode: LaunchMode.externalApplication);
+    final opened = await launchUrl(_browserUri, mode: LaunchMode.externalApplication);
     if (!opened && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible d’ouvrir Mapillary dans le navigateur.')),
+        const SnackBar(content: Text('Impossible d’ouvrir la vue de rue dans le navigateur.')),
       );
     }
   }
@@ -233,21 +406,21 @@ html,body,#mly{margin:0;width:100%;height:100%;overflow:hidden;background:#111;f
                     const SizedBox(height: 12),
                     FilledButton.icon(
                       onPressed: () {
-                        setState(() {
-                          _loading = true;
-                          _error = null;
-                        });
-                        if (_usingFallback) {
-                          _controller.reload();
+                        if (_usingKartaView) {
+                          _loadKartaView();
                         } else {
                           final token = ref.read(appConfigProvider).mapillaryAccessToken.trim();
-                          _controller.loadHtmlString(_viewerHtml(token), baseUrl: 'https://www.mapillary.com/');
+                          setState(() {
+                            _loading = true;
+                            _error = null;
+                          });
+                          _controller.loadHtmlString(_mapillaryHtml(token), baseUrl: 'https://www.mapillary.com/');
                         }
                       },
                       icon: const Icon(Icons.refresh_rounded),
                       label: const Text('Réessayer'),
                     ),
-                    TextButton(onPressed: _openInBrowser, child: const Text('Ouvrir Mapillary dans le navigateur')),
+                    TextButton(onPressed: _openInBrowser, child: const Text('Ouvrir KartaView dans le navigateur')),
                   ],
                 ),
               ),
