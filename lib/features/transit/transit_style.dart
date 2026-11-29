@@ -109,8 +109,7 @@ class TransitOverlay {
             return <TransitStop>[];
           })
         : Future.value(<TransitStop>[]);
-    // Transitous agrège les flux GTFS ouverts. Il complète Overpass même lorsque certaines relations OSM
-    // existent déjà : une réponse OSM partielle ne doit pas masquer les lignes des opérateurs non cartographiées.
+    // Les tracés GTFS complètent les relations OpenStreetMap sans masquer les données déjà disponibles.
     final timetableLines = (data.motis != null && span <= maxStopSpan * 3)
         ? data.motis!.linesIn(b, cancel: cancel).catchError((Object e) {
             error ??= e;
