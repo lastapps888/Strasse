@@ -36,22 +36,31 @@ void main() {
             'id': 14,
             'lat': 45.015,
             'lon': 4.015,
-            'tags': {'highway': 'bus_stop'},
+            'tags': {'name': 'Quai ferroviaire', 'public_transport': 'platform', 'railway': 'platform', 'train': 'yes'},
           },
           {
             'type': 'node',
             'id': 15,
+            'lat': 45.018,
+            'lon': 4.018,
+            'tags': {'name': 'Quai non classé', 'public_transport': 'platform'},
+          },
+          {
+            'type': 'node',
+            'id': 16,
             'tags': {'name': 'Sans coordonnées', 'highway': 'bus_stop'},
           },
         ],
       });
 
-      expect(stops, hasLength(2));
+      expect(stops, hasLength(4));
       expect(stops[0].id, 'osm:node/12');
       expect(stops[0].name, 'Gare routière');
       expect(stops[0].modes, ['BUS']);
       expect(stops[1].point.lat, 45.01);
       expect(stops[1].modes, ['RAIL']);
+      expect(stops[2].modes, ['RAIL']);
+      expect(stops[3].modes, isEmpty);
     });
 
     test('line parser reads mapped route relations and aerialways', () {
