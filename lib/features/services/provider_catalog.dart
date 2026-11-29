@@ -266,21 +266,6 @@ class ProviderCatalog {
 
     // ------------------------------------------------------------------ Transports
     ServiceProvider(
-      id: 'transitous',
-      category: ServiceCategory.transit,
-      name: 'Transitous (MOTIS) — réservé aux applications open source',
-      description: 'Service communautaire public pour les applications non commerciales dont le code source complet est publié sous licence open source. Strasse ne remplit pas actuellement cette condition de publication.',
-      baseUrl: 'https://api.transitous.org',
-      adapter: 'motis',
-      recommended: false,
-      license: 'Données ouvertes agrégées par Transitous ; l’accès au service est soumis à sa politique d’utilisation, distincte de la licence des données.',
-      termsUrl: 'https://transitous.org/api/',
-      docUrl: 'https://transitous.org/',
-      limits: 'À utiliser uniquement si le projet est non commercial ET si son code source complet est publié sous une licence open source, conformément à la politique Transitous. Le dépôt Strasse conserve actuellement une licence propriétaire restrictive : ce service ne doit donc pas être activé pour cette version. Si ces conditions sont réunies ultérieurement, le service reste communautaire, best-effort et sans garantie de couverture.',
-      features: ['Itinéraires multimodaux', 'Arrêts et horaires', 'Temps réel si publié'],
-      fallbackGroup: 'transit',
-    ),
-    ServiceProvider(
       id: 'otp-instance',
       category: ServiceCategory.transit,
       name: 'OpenTripPlanner — votre instance',
