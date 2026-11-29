@@ -1,4 +1,6 @@
 # Flutter / Dart
+__pycache__/
+*.py[cod]
 .dart_tool/
 .packages
 .pub/
