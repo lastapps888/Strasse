@@ -59,6 +59,12 @@ import MusicKit
 
     FlutterMethodChannel(name: "fr.strasse.strasse/music", binaryMessenger: messenger).setMethodCallHandler { call, result in
       switch call.method {
+      case "authorizationStatus":
+        result(MPMediaLibrary.authorizationStatus() == .authorized)
+      case "requestAuthorization":
+        MPMediaLibrary.requestAuthorization { status in
+          DispatchQueue.main.async { result(status == .authorized) }
+        }
       case "listTracks":
         DispatchQueue.global(qos: .userInitiated).async {
           let items = MPMediaQuery.songs().items ?? []
