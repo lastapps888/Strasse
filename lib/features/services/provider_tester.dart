@@ -20,7 +20,7 @@ class ProviderTester {
   final Dio _dio;
 
   /// Vrai si un test réseau a un sens pour ce fournisseur.
-  static bool canTest(ServiceProvider p) => p.kind != ProviderKind.link && p.adapter != 'google-places';
+  static bool canTest(ServiceProvider p) => p.kind != ProviderKind.link;
 
   Future<ProviderTestResult> test(ServiceProvider p) async {
     final sw = Stopwatch()..start();
@@ -98,17 +98,6 @@ class ProviderTester {
         return _ok(r) ? (true, 'Service joignable. Aucun message de test n\'est envoyé ; l\'activation par le destinataire ne peut être vérifiée qu\'avec un vrai envoi.') : (false, 'Réponse ${r.statusCode}.');
       case 'mailto':
         return (true, 'Fonction native : dépend d\'une application e-mail installée.');
-      case 'motis':
-        if (base.isEmpty) return (false, 'Adresse non renseignée.');
-        // Arrêts du centre de Strasbourg : réponse attendue = liste JSON d'arrêts avec stopId.
-        final r = await _dio.get<Object>('$base/api/v1/map/stops', queryParameters: {'min': '48.580,7.745', 'max': '48.586,7.755'});
-        if (!_ok(r)) return (false, 'Réponse ${r.statusCode} de /api/v1/map/stops.');
-        final d = _json(r.data);
-        if (d is List && d.isNotEmpty && d.first is Map && (d.first as Map).containsKey('stopId')) {
-          return (true, '${d.length} arrêts reçus : le serveur répond au format MOTIS attendu.');
-        }
-        if (d is List) return (true, 'Réponse valide mais aucun arrêt dans la zone de test (couverture à vérifier).');
-        return (false, 'Format inattendu : ce serveur ne ressemble pas à MOTIS 2.');
       case 'otp':
         if (base.isEmpty) return (false, 'Aucune instance OpenTripPlanner renseignée : ajoutez-en une avec « + ».');
         final r = await _dio.post<Object>(
