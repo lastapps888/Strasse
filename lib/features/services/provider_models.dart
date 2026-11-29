@@ -8,7 +8,7 @@ enum ServiceCategory {
   reverse('reverse', 'Géocodage inverse', 'Adresse d\'un point de la carte.'),
   routing('routing', 'Calcul d\'itinéraires', 'Voiture, marche, vélo, camion, moto.'),
   roadData('roadData', 'Données routières (Overpass)', 'Réseau routier hors connexion, points d\'intérêt.'),
-  transit('transit', 'Transports en commun', 'Itinéraires, arrêts et horaires (Transitous/MOTIS ou OpenTripPlanner).'),
+  transit('transit', 'Transports en commun', 'Lignes et arrêts OpenStreetMap, itinéraires via OpenTripPlanner.'),
   tourism('tourism', 'Données touristiques', 'Sites et attractions à visiter.'),
   hotels('hotels', 'Hôtels', 'Découverte des hébergements.'),
   restaurants('restaurants', 'Restaurants', 'Découverte des restaurants.'),
