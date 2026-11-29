@@ -35,7 +35,7 @@ class PoiService {
 
   Future<List<Poi>> restaurants(GeoBounds b, {GeoPoint? from, CancelToken? cancel}) => overpass.inBounds(PoiKind.restaurant, b, from: from, cancel: cancel);
 
-  /// Sites touristiques : OpenTripMap si choisi et configuré, sinon OpenStreetMap. Un échec d'OpenTripMap bascule sur OSM.
+  /// OpenStreetMap remains available when the optional OpenTripMap service is unavailable.
   Future<List<Poi>> tourism(GeoBounds b, {GeoPoint? from, CancelToken? cancel}) async {
     final otm = openTripMap;
     if (tourismUsesOpenTripMap && otm != null && otm.configured) {
@@ -44,8 +44,8 @@ class PoiService {
         final radius = (distanceM(b.center, GeoPoint(b.north, b.east)) / 1.2).clamp(500, 20000).round();
         final res = await otm.around(c, radiusM: radius, cancel: cancel);
         if (res.isNotEmpty) return res;
-      } on Failure catch (f) {
-        if (f.kind == FailureKind.client || f.kind == FailureKind.unauthorized) rethrow;
+      } catch (error) {
+        if (error is DioException && CancelToken.isCancel(error)) rethrow;
       }
     }
     return overpass.inBounds(PoiKind.tourism, b, from: from, cancel: cancel);
