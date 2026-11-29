@@ -1,25 +1,26 @@
-#Service Configuration
+# Service configuration
 
 No private keys should be included within the application (as a mobile app is considered public). Service addresses can be specified at compile time (`config/env.json`) **or** within the application itself (under Settings > Services, which takes precedence). All addresses must use **HTTPS**.
 
 | Variable | Role | Required |
 |---|---|---|
 | `STRASSE_ENV` | `dev`, `test`, `prod` | no |
-| `STRASSE_TILES_URL` | Vector TileJSON (OpenMapTiles schema) or `{z}/{x}/{y}` template | **yes** (to display the map) |
-| `STRASSE_TILES_ATTRIBUTION` | Tile provider credit (displayed) | recommended |
-| `STRASSE_GLYPHS_URL` | Map fonts: `…/{fontstack}/{range}.pbf` | yes (for labels) |
+| `STRASSE_TILES_URL` | Custom vector TileJSON or `{z}/{x}/{y}` template | no (OpenFreeMap is used by default) |
+| `STRASSE_TILES_ATTRIBUTION` | Custom tile provider credit | no (provider attribution is used by default) |
+| `STRASSE_GLYPHS_URL` | Custom map font endpoint: `…/{fontstack}/{range}.pbf` | no (OpenMapTiles fonts are used by default) |
 | `STRASSE_MAP_FONT` | Font stack available on this server | no |
-| `STRASSE_VALHALLA_URL` | Valhalla server (car, walking, cycling) | **yes** (for online routing) |
-| `STRASSE_GEOCODER_URL` | Nominatim-compatible server | **yes** (for search) |
-| `STRASSE_OTP_URL` | OpenTripPlanner (powered by GTFS data) | no (if omitted: no public transit) |
-| `STRASSE_OVERPASS_URL` | Overpass API endpoint (`…/api/interpreter`) | no (for downloading offline routes) |
+| `STRASSE_VALHALLA_URL` | Custom Valhalla server (car, walking, cycling) | no (public FOSSGIS server is selected by default) |
+| `STRASSE_GEOCODER_URL` | Custom Nominatim-compatible server | no (Photon and Nominatim are selected by default) |
+| `STRASSE_OTP_URL` | Your OpenTripPlanner instance | no (the transit map still shows OpenStreetMap lines and stops) |
+| `STRASSE_OVERPASS_URL` | Custom Overpass API endpoint (`…/api/interpreter`) | no (public instances are selected by default) |
 | `STRASSE_SPOTIFY_CLIENT_ID` | Public Spotify PKCE Client ID (build-time value; can also be entered in Settings) | no (Spotify remains unavailable until an ID is supplied) |
 | `STRASSE_API_URL` | Strasse backend (accounts, synchronization, reports, traffic) | no |
 
 What you need to host or select:
-- **Tiles + fonts**: An OpenMapTiles-compatible service (e.g., a self-hosted tile server, or a provider whose terms of service permit your intended use). - **Valhalla**: To be built using OSM extracts for your specific regions (refer to the Valhalla documentation).
-- **Nominatim**: Self-hosted, or a service with a usage policy that permits such application use. The public `nominatim.openstreetmap.org` server prohibits intensive application-based usage; do not use it in a production environment.
-- **Overpass**: A public instance is suitable for small, occasional data retrievals; please adhere to its usage policy.
+- **Tiles and fonts**: OpenFreeMap and OpenMapTiles fonts are used by default. You can select a compatible provider in Settings → Services or host your own.
+- **Routing**: The default public Valhalla service is suitable for occasional use. Host your own Valhalla instance for production workloads.
+- **Search**: Photon and Nominatim are used by default with caching and request throttling. Follow each public service's usage policy; host your own instances for high-volume use.
+- **Overpass**: Public instances are used for occasional nearby searches and map overlays. Respect their usage policies and deploy your own instance for large-scale use.
 - **OpenStreetMap Data**: © OpenStreetMap contributors (ODbL). Attribution is displayed within the application.
 
 ## Spotify
