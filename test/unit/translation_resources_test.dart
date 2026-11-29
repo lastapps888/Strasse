@@ -9,7 +9,7 @@ void main() {
 
   const targetCodes = ['vi', 'hi', 'bn', 'ur', 'id', 'tr'];
 
-  group('Beta 6 translation resources', () {
+  group('translation resources', () {
     late Set<String> expectedKeys;
 
     setUpAll(() async {
@@ -23,7 +23,7 @@ void main() {
         final dictionary = jsonDecode(raw) as Map<String, dynamic>;
         final keys = dictionary.keys.toSet();
 
-        expect(keys, expectedKeys, reason: 'All six Beta 6 dictionaries must stay in sync.');
+        expect(keys, expectedKeys, reason: 'The translation dictionaries must stay in sync.');
         for (final entry in dictionary.entries) {
           expect(entry.value, isA<String>(), reason: '$code:${entry.key}');
           expect((entry.value as String).trim(), isNotEmpty, reason: '$code:${entry.key}');
