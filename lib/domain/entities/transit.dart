@@ -63,7 +63,7 @@ class TransitLeg {
     this.scheduledEnd,
   });
 
-  /// WALK, BUS, SUBWAY, RAIL, TRAM… (valeurs OpenTripPlanner / MOTIS).
+  /// WALK, BUS, SUBWAY, RAIL, TRAM… (valeurs OpenTripPlanner).
   final String mode;
   final GeoPoint from;
   final GeoPoint to;
@@ -124,46 +124,11 @@ class TransitItinerary {
 class TransitStop {
   const TransitStop({required this.id, required this.name, required this.point, this.modes = const []});
 
-  /// Identifiant utilisable pour demander les horaires au fournisseur.
+  /// Identifiant de l'élément OpenStreetMap.
   final String id;
   final String name;
   final GeoPoint point;
   final List<String> modes;
-}
-
-/// Un passage prévu à un arrêt.
-class StopDeparture {
-  const StopDeparture({
-    required this.routeName,
-    required this.mode,
-    required this.scheduled,
-    this.headsign,
-    this.expected,
-    this.agency,
-    this.cancelled = false,
-    this.routeColor,
-    this.routeTextColor,
-    this.tripId,
-    this.track,
-  });
-
-  final String routeName;
-  final String mode;
-  final String? headsign;
-  final DateTime scheduled;
-  final String? routeColor;
-  final String? routeTextColor;
-  final String? tripId;
-  final String? track;
-
-  /// Heure prévue en temps réel, quand l'opérateur la publie.
-  final DateTime? expected;
-  final String? agency;
-  final bool cancelled;
-
-  DateTime get best => expected ?? scheduled;
-  bool get realTime => expected != null;
-  Duration get delay => expected == null ? Duration.zero : expected!.difference(scheduled);
 }
 
 /// Ligne de transport en commun dessinée sur la carte (données OpenStreetMap).
@@ -195,7 +160,7 @@ class TransitLine {
   String get title => ref.isNotEmpty ? ref : (name ?? '');
 }
 
-/// Libellé français d'un mode (valeurs MOTIS/OpenTripPlanner en majuscules, ou route=* d'OpenStreetMap).
+/// Libellé français d'un mode de transport.
 String transitModeLabel(String mode) {
   switch (mode.toUpperCase()) {
     case 'WALK':
