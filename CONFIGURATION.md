@@ -54,7 +54,7 @@ Create Google OAuth clients for the Web/server application and the iOS bundle id
 
 ### MapillaryJS
 
-Register a Mapillary application and supply its **client access token** through `STRASSE_MAPILLARY_ACCESS_TOKEN` at build time. This is a public client token used by the embedded WebView; do not put a user password or a private server credential in the mobile app. The viewer searches for the nearest image within 50 metres and provides sequence navigation. Without a token, Strasse opens the standard Mapillary web app instead.
+Register a Mapillary application and supply its **client access token** through `STRASSE_MAPILLARY_ACCESS_TOKEN` at build time. This is a public client token used by the embedded WebView; do not put a user password or a private server credential in the mobile app. The viewer searches for a nearby image and provides sequence navigation. Without a token, Strasse searches KartaView automatically through the Strasse Worker. KartaView does not require an API key for public imagery; images are licensed CC BY-SA 4.0 and are attributed in the viewer. Coverage depends on community contributions and is not uniform.
 
 ### Tripadvisor reviews
 
