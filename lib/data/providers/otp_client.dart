@@ -123,10 +123,11 @@ class OtpTransitRouter implements TransitRouter {
           final route = leg['route'];
           final routeName = (leg['routeShortName'] as String?) ??
               (route is String ? route : (route is Map ? route['shortName']?.toString() : null));
-          final intermediateStops = <TransitCall>[
-            for (final rawStop in (leg['intermediateStops'] as List?) ?? const [])
-              if (_parseCall(rawStop) case final stop?) stop,
-          ];
+          final intermediateStops = <TransitCall>[];
+          for (final rawStop in (leg['intermediateStops'] as List?) ?? const []) {
+            final stop = _parseCall(rawStop);
+            if (stop != null) intermediateStops.add(stop);
+          }
           legs.add(TransitLeg(
             mode: (leg['mode'] as String?) ?? 'WALK',
             from: GeoPoint(fromLat.toDouble(), fromLon.toDouble()),
