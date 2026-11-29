@@ -92,6 +92,158 @@ void main() {
     });
   });
 
+
+  test('OpenTripPlanner 2 uses the GTFS GraphQL endpoint', () {
+    expect(OtpTransitRouter.endpointPath, '/otp/gtfs/v1');
+    expect(OtpTransitRouter.planQuery, contains('planConnection'));
+    expect(OtpTransitRouter.planQuery, contains('stopCalls'));
+    expect(OtpTransitRouter.planQuery, contains('routingErrors'));
+  });
+
+  test('GraphQL planning response preserves routes, platforms and live stop times', () {
+    final start = DateTime.parse('2026-11-29T10:00:00+01:00');
+    final estimatedStart = DateTime.parse('2026-11-29T10:02:00+01:00');
+    final middleArrival = DateTime.parse('2026-11-29T10:12:00+01:00');
+    final middleDeparture = DateTime.parse('2026-11-29T10:13:00+01:00');
+    final estimatedMiddleArrival = DateTime.parse('2026-11-29T10:14:00+01:00');
+    final end = DateTime.parse('2026-11-29T10:30:00+01:00');
+    final itineraries = OtpTransitRouter.parse({
+      'data': {
+        'planConnection': {
+          'edges': [
+            {
+              'node': {
+                'start': start.toIso8601String(),
+                'end': end.toIso8601String(),
+                'duration': 1800,
+                'numberOfTransfers': 0,
+                'walkDistance': 0.0,
+                'legs': [
+                  {
+                    'mode': 'BUS',
+                    'distance': 9200.0,
+                    'start': {
+                      'scheduledTime': start.toIso8601String(),
+                      'estimated': {'time': estimatedStart.toIso8601String()},
+                    },
+                    'end': {
+                      'scheduledTime': end.toIso8601String(),
+                      'estimated': null,
+                    },
+                    'from': {
+                      'name': 'Gare',
+                      'lat': 45.0,
+                      'lon': 4.0,
+                      'stop': {'gtfsId': 'feed:stop-a', 'platformCode': '1'},
+                    },
+                    'to': {
+                      'name': 'Centre',
+                      'lat': 45.1,
+                      'lon': 4.1,
+                      'stop': {'gtfsId': 'feed:stop-b', 'platformCode': '2'},
+                    },
+                    'route': {
+                      'shortName': '12',
+                      'longName': 'Gare - Centre',
+                      'color': '123456',
+                      'textColor': 'FFFFFF',
+                      'agency': {'name': 'Réseau urbain'},
+                    },
+                    'headsign': 'Centre-ville',
+                    'legGeometry': {'points': ''},
+                    'stopCalls': [
+                      {
+                        'stopLocation': {
+                          '__typename': 'Stop',
+                          'name': 'Gare',
+                          'lat': 45.0,
+                          'lon': 4.0,
+                          'gtfsId': 'feed:stop-a',
+                          'platformCode': '1',
+                        },
+                        'schedule': {
+                          'time': {
+                            '__typename': 'ArrivalDepartureTime',
+                            'arrival': start.toIso8601String(),
+                            'departure': start.toIso8601String(),
+                          },
+                        },
+                        'realTime': null,
+                      },
+                      {
+                        'stopLocation': {
+                          '__typename': 'Stop',
+                          'name': 'Hôtel de ville',
+                          'lat': 45.05,
+                          'lon': 4.05,
+                          'gtfsId': 'feed:stop-middle',
+                          'platformCode': 'A',
+                        },
+                        'schedule': {
+                          'time': {
+                            '__typename': 'ArrivalDepartureTime',
+                            'arrival': middleArrival.toIso8601String(),
+                            'departure': middleDeparture.toIso8601String(),
+                          },
+                        },
+                        'realTime': {
+                          'canceled': false,
+                          'arrival': {'time': estimatedMiddleArrival.toIso8601String()},
+                          'departure': null,
+                        },
+                      },
+                      {
+                        'stopLocation': {
+                          '__typename': 'Stop',
+                          'name': 'Centre',
+                          'lat': 45.1,
+                          'lon': 4.1,
+                          'gtfsId': 'feed:stop-b',
+                          'platformCode': '2',
+                        },
+                        'schedule': {
+                          'time': {
+                            '__typename': 'ArrivalDepartureTime',
+                            'arrival': end.toIso8601String(),
+                            'departure': end.toIso8601String(),
+                          },
+                        },
+                        'realTime': null,
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+          'routingErrors': [],
+        },
+      },
+    });
+
+    expect(itineraries, hasLength(1));
+    final itinerary = itineraries.single;
+    expect(itinerary.start, start);
+    expect(itinerary.end, end);
+    expect(itinerary.transfers, 0);
+    final leg = itinerary.legs.single;
+    expect(leg.mode, 'BUS');
+    expect(leg.routeName, '12');
+    expect(leg.agency, 'Réseau urbain');
+    expect(leg.headsign, 'Centre-ville');
+    expect(leg.realTime, isTrue);
+    expect(leg.start, estimatedStart);
+    expect(leg.scheduledStart, start);
+    expect(leg.fromStopId, 'feed:stop-a');
+    expect(leg.fromTrack, '1');
+    expect(leg.toStopId, 'feed:stop-b');
+    expect(leg.intermediateStops, hasLength(1));
+    expect(leg.intermediateStops.single.name, 'Hôtel de ville');
+    expect(leg.intermediateStops.single.arrival, estimatedMiddleArrival);
+    expect(leg.intermediateStops.single.scheduledArrival, middleArrival);
+    expect(leg.intermediateStops.single.realTime, isTrue);
+  });
+
   test('OpenTripPlanner parser preserves intermediate stops and timetable metadata', () {
     final start = DateTime.utc(2026, 11, 29, 10).millisecondsSinceEpoch;
     final middleArrival = DateTime.utc(2026, 11, 29, 10, 12).millisecondsSinceEpoch;
