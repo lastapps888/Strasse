@@ -111,8 +111,16 @@ class ProviderTester {
         return (false, 'Format inattendu : ce serveur ne ressemble pas à MOTIS 2.');
       case 'otp':
         if (base.isEmpty) return (false, 'Aucune instance OpenTripPlanner renseignée : ajoutez-en une avec « + ».');
-        final r = await _dio.get<Object>(base);
-        return _ok(r) ? (true, 'Serveur joignable. Les itinéraires ne sont validés qu\'au premier calcul (version non vérifiée).') : (false, 'Réponse ${r.statusCode}.');
+        final r = await _dio.post<Object>(
+          '$base/otp/gtfs/v1',
+          data: const {'query': 'query StrasseServiceCheck { __typename }'},
+          options: Options(contentType: Headers.jsonContentType),
+        );
+        final payload = _json(r.data);
+        final data = payload is Map ? payload['data'] : null;
+        return _ok(r) && data is Map && data['__typename'] is String
+            ? (true, 'API GraphQL OpenTripPlanner opérationnelle.')
+            : (false, 'Le serveur ne répond pas à l’API GraphQL GTFS d’OpenTripPlanner 2 (HTTP ${r.statusCode}).');
       case 'tilejson':
         if (base.isEmpty) return (false, 'Adresse non renseignée.');
         if (base.contains('{z}')) {
