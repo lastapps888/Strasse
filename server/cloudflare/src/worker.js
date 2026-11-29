@@ -192,6 +192,256 @@ const routes = {
     return reply(reportJson(row), 201);
   },
 
+  async tripadvisorNearby(request, env, url) {
+    if (!env.TRIPADVISOR_API_KEY) {
+      return fail(503, 'Le service Tripadvisor n’est pas configuré sur le serveur Strasse.', 'tripadvisor_not_configured');
+    }
+
+    const latRaw = url.searchParams.get('lat');
+    const lonRaw = url.searchParams.get('lon');
+    const lat = Number(latRaw);
+    const lon = Number(lonRaw);
+    const radius = Number(url.searchParams.get('radius') || '1');
+    const category = (url.searchParams.get('category') || 'ATTRACTION').toUpperCase();
+    const locale = url.searchParams.get('locale') || 'fr-FR';
+    const allowedCategories = new Set(['RESTAURANT', 'HOTEL', 'ATTRACTION']);
+    if (latRaw == null || latRaw.trim() === '' || lonRaw == null || lonRaw.trim() === '' || !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+      return fail(400, 'Coordonnées géographiques invalides.', 'bad_coordinates');
+    }
+    if (!Number.isFinite(radius) || radius <= 0 || radius > 8) {
+      return fail(400, 'Le rayon doit être compris entre 0 et 8 km.', 'bad_radius');
+    }
+    if (!allowedCategories.has(category)) {
+      return fail(400, 'Catégorie Tripadvisor invalide.', 'bad_category');
+    }
+    if (!/^[a-z]{2}(?:-[A-Z]{2})?$/.test(locale)) {
+      return fail(400, 'Langue Tripadvisor invalide.', 'bad_locale');
+    }
+
+    const ip = request.headers.get('cf-connecting-ip') || 'x';
+    if (!(await limit(env, 'tripadvisor:' + await sha256Hex(ip), 30, 60e3))) {
+      return fail(429, 'Trop de requêtes Tripadvisor. Réessayez dans une minute.', 'rate_limited');
+    }
+    // Terra applique une limite partagée de 1 requête/seconde, avec un burst de 5, aux recherches Nearby.
+    if (!(await limit(env, 'tripadvisor:nearby:global', 5, 5e3))) {
+      return fail(429, 'Les recherches Tripadvisor sont momentanément trop nombreuses. Réessayez dans quelques secondes.', 'rate_limited');
+    }
+    const requestedSize = Number(url.searchParams.get('size') || 20);
+    const size = Number.isInteger(requestedSize) ? Math.max(1, Math.min(20, requestedSize)) : 20;
+    const upstreamUrl = new URL('https://terra.tripadvisor.com/api/locations/nearby');
+    upstreamUrl.search = new URLSearchParams({
+      version: '1', lat: String(lat), lon: String(lon), radius: String(radius),
+      unit: 'KM', category, locale, sort: 'distance,asc',
+      size: String(size), page: '1', include_photo: 'true',
+    }).toString();
+    try {
+      const upstream = await fetch(upstreamUrl, {
+        headers: { 'X-API-Key': env.TRIPADVISOR_API_KEY, Accept: 'application/json' },
+      });
+      const payload = await upstream.json();
+      if (!upstream.ok) {
+        const status = upstream.status === 429 ? 503 : 502;
+        return fail(status, 'Tripadvisor n’a pas accepté la recherche. Vérifiez l’accès Terra et les lieux autorisés.', 'tripadvisor_upstream_error');
+      }
+      return reply({ data: Array.isArray(payload?.data) ? payload.data : [], meta: payload?.meta ?? null });
+    } catch (_) {
+      return fail(502, 'Le service Tripadvisor est momentanément injoignable.', 'tripadvisor_unreachable');
+    }
+  },
+
+  async tripadvisorReviews(request, env, url, locationId) {
+    if (!env.TRIPADVISOR_API_KEY) {
+      return fail(503, 'Le service Tripadvisor n’est pas configuré sur le serveur Strasse.', 'tripadvisor_not_configured');
+    }
+    if (!/^\d{1,10}$/.test(locationId) || Number(locationId) > 2147483647) {
+      return fail(400, 'Identifiant Tripadvisor invalide.', 'bad_location_id');
+    }
+    const ip = request.headers.get('cf-connecting-ip') || 'x';
+    if (!(await limit(env, 'tripadvisor:' + await sha256Hex(ip), 30, 60e3))) {
+      return fail(429, 'Trop de requêtes Tripadvisor. Réessayez dans une minute.', 'rate_limited');
+    }
+    if (!(await limit(env, 'tripadvisor:reviews:global', 5, 1e3))) {
+      return fail(429, 'Les avis Tripadvisor sont momentanément trop sollicités. Réessayez dans quelques secondes.', 'rate_limited');
+    }
+    const language = url.searchParams.get('language') || 'fr';
+    if (!/^[a-z]{2}$/.test(language)) {
+      return fail(400, 'Langue Tripadvisor invalide.', 'bad_locale');
+    }
+    const requestedSize = Number(url.searchParams.get('size') || 5);
+    const requestedPage = Number(url.searchParams.get('page') || 1);
+    const size = Number.isInteger(requestedSize) ? Math.max(1, Math.min(10, requestedSize)) : 5;
+    const page = Number.isInteger(requestedPage) ? Math.max(1, Math.min(100, requestedPage)) : 1;
+    const upstreamUrl = new URL(`https://terra.tripadvisor.com/api/locations/${encodeURIComponent(locationId)}/reviews`);
+    upstreamUrl.search = new URLSearchParams({
+      version: '1', language, size: String(size), page: String(page), sort_by: 'MOST_RECENT',
+    }).toString();
+    try {
+      const upstream = await fetch(upstreamUrl, {
+        headers: { 'X-API-Key': env.TRIPADVISOR_API_KEY, Accept: 'application/json' },
+      });
+      const payload = await upstream.json();
+      if (!upstream.ok) {
+        const status = upstream.status === 429 ? 503 : 502;
+        return fail(status, 'Tripadvisor n’a pas accepté la récupération des avis. Vérifiez le forfait et les droits Terra.', 'tripadvisor_upstream_error');
+      }
+      return reply({ data: Array.isArray(payload?.data) ? payload.data : [], meta: payload?.meta ?? null });
+    } catch (_) {
+      return fail(502, 'Le service Tripadvisor est momentanément injoignable.', 'tripadvisor_unreachable');
+    }
+  },
+
+  async kartaviewNearby(request, env, url) {
+    const latRaw = url.searchParams.get('lat');
+    const lngRaw = url.searchParams.get('lng');
+    const lat = Number(latRaw);
+    const lng = Number(lngRaw);
+    const zoomLevel = Number(url.searchParams.get('zoomLevel') || '18');
+    const radius = Number(url.searchParams.get('radius') || '500');
+    if (latRaw == null || latRaw.trim() === '' || lngRaw == null || lngRaw.trim() === '' ||
+        !Number.isFinite(lat) || lat < -90 || lat > 90 ||
+        !Number.isFinite(lng) || lng < -180 || lng > 180) {
+      return fail(400, 'Coordonnées KartaView invalides.', 'bad_coordinates');
+    }
+    if (!Number.isInteger(zoomLevel) || zoomLevel < 10 || zoomLevel > 20 ||
+        !Number.isFinite(radius) || radius < 25 || radius > 1000) {
+      return fail(400, 'Paramètres de recherche KartaView invalides.', 'bad_search_options');
+    }
+
+    const ip = request.headers.get('cf-connecting-ip') || 'x';
+    if (!(await limit(env, 'kartaview:' + await sha256Hex(ip), 60, 3600e3))) {
+      return fail(429, 'Trop de recherches KartaView. Réessayez plus tard.', 'rate_limited');
+    }
+    const upstreamUrl = new URL('https://api.openstreetcam.org/2.0/photo/');
+    upstreamUrl.search = new URLSearchParams({
+      lat: String(lat),
+      lng: String(lng),
+      radius: String(radius),
+      zoomLevel: String(zoomLevel),
+      join: 'sequence',
+      orderBy: 'id',
+      orderDirection: 'desc',
+    }).toString();
+
+    try {
+      const upstream = await fetch(upstreamUrl, { headers: { Accept: 'application/json' } });
+      const payload = await upstream.json();
+      if (!upstream.ok || payload?.status?.apiCode !== 600) {
+        return fail(502, 'KartaView n’a pas fourni les images proches de ce point.', 'kartaview_upstream_error');
+      }
+      return reply(payload);
+    } catch (_) {
+      return fail(502, 'Le service KartaView est momentanément injoignable.', 'kartaview_unreachable');
+    }
+  },
+
+  async kartaviewSequencePhotos(request, env, url, sequenceId) {
+    if (!/^\d{1,12}$/.test(sequenceId) || Number(sequenceId) <= 0 || Number(sequenceId) > 2147483647) {
+      return fail(400, 'Identifiant de séquence KartaView invalide.', 'bad_sequence_id');
+    }
+    const pageRaw = url.searchParams.get('page') || '1';
+    const page = Number(pageRaw);
+    if (!Number.isInteger(page) || page < 1 || page > 100) {
+      return fail(400, 'Page KartaView invalide.', 'bad_page');
+    }
+
+    const ip = request.headers.get('cf-connecting-ip') || 'x';
+    if (!(await limit(env, 'kartaview:' + await sha256Hex(ip), 60, 3600e3))) {
+      return fail(429, 'Trop de requêtes KartaView. Réessayez plus tard.', 'rate_limited');
+    }
+    const upstreamUrl = new URL('https://api.openstreetcam.org/2.0/photo/');
+    upstreamUrl.search = new URLSearchParams({
+      sequenceId,
+      page: String(page),
+      itemsPerPage: '150',
+    }).toString();
+
+    try {
+      const upstream = await fetch(upstreamUrl, { headers: { Accept: 'application/json' } });
+      const payload = await upstream.json();
+      if (!upstream.ok || payload?.status?.apiCode !== 600) {
+        return fail(502, 'KartaView n’a pas fourni les images de cette séquence.', 'kartaview_upstream_error');
+      }
+      return reply(payload);
+    } catch (_) {
+      return fail(502, 'Le service KartaView est momentanément injoignable.', 'kartaview_unreachable');
+    }
+  },
+
+  async feedback(request, env) {
+    const input = await body(request);
+    if (!input || typeof input.message !== 'string') return fail(400, 'Message invalide.', 'bad_request');
+    const message = input.message.trim();
+    if (message.length < 10 || message.length > 4000) return fail(400, 'Le message doit contenir entre 10 et 4 000 caractères.', 'bad_request');
+
+    const replyTo = typeof input.replyTo === 'string' ? input.replyTo.trim() : '';
+    if (replyTo && (replyTo.length > 254 || /[\r\n]/.test(replyTo) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo))) {
+      return fail(400, 'Adresse de réponse invalide.', 'bad_reply_to');
+    }
+
+    const ip = request.headers.get('cf-connecting-ip') || 'x';
+    if (!(await limit(env, 'feedback:' + await sha256Hex(ip), 5, 3600e3))) {
+      return fail(429, 'Trop de retours envoyés. Réessayez plus tard.', 'rate_limited');
+    }
+
+    const cloudflareEmailAvailable = typeof env.EMAIL?.send === 'function';
+    const resendAvailable = typeof env.RESEND_API_KEY === 'string' && env.RESEND_API_KEY.length > 0;
+    if (!env.FEEDBACK_TO || !env.FEEDBACK_FROM || (!cloudflareEmailAvailable && !resendAvailable)) {
+      return fail(503, 'Configurez Cloudflare Email Sending ou Resend sur le Worker Strasse.', 'feedback_not_configured');
+    }
+
+    const now = new Date();
+    const two = (value) => String(value).padStart(2, '0');
+    const subject = 'Feedback ' + two(now.getUTCDate()) + '/' + two(now.getUTCMonth() + 1) + '/' + now.getUTCFullYear();
+    const email = {
+      from: env.FEEDBACK_FROM,
+      to: [env.FEEDBACK_TO],
+      subject,
+      text: message,
+      ...(replyTo ? { reply_to: replyTo } : {}),
+    };
+
+    // Cloudflare Email Service est le fournisseur natif recommandé ; Resend reste compatible en secours.
+    if (cloudflareEmailAvailable) {
+      try {
+        const accepted = await env.EMAIL.send({
+          from: env.FEEDBACK_FROM,
+          to: env.FEEDBACK_TO,
+          subject,
+          text: message,
+          ...(replyTo ? { replyTo } : {}),
+        });
+        if (!accepted || typeof accepted.messageId !== 'string' || !accepted.messageId) {
+          return fail(502, 'Cloudflare Email Service n’a pas confirmé l’acceptation du message.', 'feedback_delivery_failed');
+        }
+        return reply({ success: true });
+      } catch (_) {
+        return fail(502, 'Cloudflare Email Service n’a pas accepté le message. Vérifiez le domaine expéditeur et le destinataire autorisé.', 'feedback_delivery_failed');
+      }
+    }
+
+    let response;
+    let result;
+    try {
+      response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + env.RESEND_API_KEY,
+          'Content-Type': 'application/json',
+          'User-Agent': 'Strasse-Worker/1.0',
+        },
+        body: JSON.stringify(email),
+      });
+      result = await response.json();
+    } catch (_) {
+      return fail(502, 'Le fournisseur e-mail est injoignable. Réessayez plus tard.', 'feedback_delivery_failed');
+    }
+
+    if (!response.ok || !result || typeof result.id !== 'string' || !result.id) {
+      return fail(502, 'Le fournisseur e-mail n’a pas accepté le message.', 'feedback_delivery_failed');
+    }
+    return reply({ success: true });
+  },
+
   async reportVote(request, env, url, rid, up) {
     const id = await authed(request, env);
     if (!id) return fail(401, 'Connectez-vous pour voter.', 'unauthorized');
@@ -220,6 +470,13 @@ export default {
     try {
       if (m === 'OPTIONS') return new Response(null, { status: 204 });
       if (url.pathname === '/v1/health') return reply({ ok: true });
+      if (m === 'GET' && url.pathname === '/v1/tripadvisor/nearby') return await routes.tripadvisorNearby(request, env, url);
+      const tripadvisorReviews = url.pathname.match(/^\/v1\/tripadvisor\/locations\/([^/]+)\/reviews$/);
+      if (m === 'GET' && tripadvisorReviews) return await routes.tripadvisorReviews(request, env, url, tripadvisorReviews[1]);
+      if (m === 'GET' && url.pathname === '/v1/kartaview/nearby') return await routes.kartaviewNearby(request, env, url);
+      const kartaviewPhotos = url.pathname.match(/^\/v1\/kartaview\/sequences\/([^/]+)\/photos$/);
+      if (m === 'GET' && kartaviewPhotos) return await routes.kartaviewSequencePhotos(request, env, url, kartaviewPhotos[1]);
+      if (m === 'POST' && url.pathname === '/v1/feedback') return await routes.feedback(request, env);
       if (m === 'POST' && url.pathname === '/v1/auth/register') return await routes.register(request, env);
       if (m === 'POST' && url.pathname === '/v1/auth/login') return await routes.login(request, env);
       if (m === 'POST' && url.pathname === '/v1/auth/recover/start') return await routes.recoverStart(request, env);

@@ -8,3 +8,18 @@ binding = "DB"
 database_name = "strasse"
 # Remplacé par l'identifiant donné par : npx wrangler d1 create strasse
 database_id = "REMPLACER_PAR_L_ID_D1"
+
+# Envoi transactionnel intégré à Cloudflare Email Service (aucune clé Resend nécessaire).
+[[send_email]]
+name = "EMAIL"
+remote = true
+
+
+# Secrets requis pour le relais des retours (ne jamais les ajouter au dépôt ou à l’application) :
+#   npx wrangler secret put FEEDBACK_TO
+#   npx wrangler secret put FEEDBACK_FROM
+# FEEDBACK_FROM doit utiliser un domaine expéditeur activé dans Cloudflare Email Service.
+# Resend reste facultatif : npx wrangler secret put RESEND_API_KEY
+# Clé facultative pour les avis Tripadvisor Terra :
+#   npx wrangler secret put TRIPADVISOR_API_KEY
+# Ne jamais placer cette clé dans l'application mobile ou dans ce fichier.

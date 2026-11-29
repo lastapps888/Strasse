@@ -134,7 +134,7 @@ For more information, see [Privacy documentation](docs/CONFIDENTIALITE.md).
 
 Strasse has been tested on several Android and iOS devices.
 
-Different devices and operating system versions can still behave differently, and bugs may occur. If you find something that doesn't work as expected, please report it in [GitHub Issues](https://github.com/lastapps888/Strasse_beta/issues).
+Different devices and operating system versions can still behave differently, and bugs may occur. If you find something that doesn't work as expected, please report it in [GitHub Issues](https://github.com/lastapps888/Strasse/issues).
 
 When reporting a bug, please include:
 
