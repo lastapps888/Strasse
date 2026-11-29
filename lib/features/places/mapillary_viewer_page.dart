@@ -252,6 +252,25 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
     return [];
   }
 
+  function distanceMeters(photo) {
+    const photoLat = Number(photo && (photo.lat ?? photo.latitude));
+    const photoLng = Number(photo && (photo.lng ?? photo.longitude));
+    if (!Number.isFinite(photoLat) || !Number.isFinite(photoLng)) return Number.POSITIVE_INFINITY;
+    const rad = value => value * Math.PI / 180;
+    const dLat = rad(photoLat - lat);
+    const dLng = rad(photoLng - lng);
+    const value = Math.sin(dLat / 2) ** 2 +
+      Math.cos(rad(lat)) * Math.cos(rad(photoLat)) * Math.sin(dLng / 2) ** 2;
+    return 6371000 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+  }
+
+  function sequenceIdOf(photo) {
+    const sequence = photo && photo.sequence;
+    const value = photo && (photo.sequenceId || photo.sequence_id ||
+      (sequence && (sequence.id || sequence.sequenceId)));
+    return value == null ? null : String(value);
+  }
+
   function imageUrl(photo) {
     const candidates = [photo.fileurlProc, photo.fileUrl, photo.fileurlTh, photo.fileurlLTh, photo.fileurl];
     for (const candidate of candidates) {
@@ -310,14 +329,14 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
       '&lng=' + encodeURIComponent(lng) + '&radius=500&zoomLevel=18';
     const nearby = await getJson(nearbyPath);
     const nearbyItems = asArray(nearby.result && nearby.result.data);
+    nearbyItems.sort((a, b) => distanceMeters(a) - distanceMeters(b));
     const sequences = [];
     for (const item of nearbyItems) {
-      const sequenceId = item.sequenceId || item.sequence_id ||
-        (item.sequence && (item.sequence.id || item.sequence.sequenceId));
-      if (sequenceId && !sequences.includes(String(sequenceId))) sequences.push(String(sequenceId));
+      const sequenceId = sequenceIdOf(item);
+      if (sequenceId && !sequences.includes(sequenceId)) sequences.push(sequenceId);
     }
     if (!sequences.length && nearbyItems.some(imageUrl)) {
-      images = nearbyItems;
+      images = nearbyItems.filter((photo) => imageUrl(photo));
     } else {
       if (!sequences.length) {
         post('no_images');
@@ -333,7 +352,22 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
       status('Aucune photo exploitable pour cette séquence.');
       return;
     }
-    setPhoto(0);
+    images.sort((a, b) => {
+      const aIndex = Number(a.sequenceIndex ?? a.sequence_index);
+      const bIndex = Number(b.sequenceIndex ?? b.sequence_index);
+      if (Number.isFinite(aIndex) && Number.isFinite(bIndex)) return aIndex - bIndex;
+      return distanceMeters(a) - distanceMeters(b);
+    });
+    let nearestIndex = 0;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < images.length; i++) {
+      const distance = distanceMeters(images[i]);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestIndex = i;
+      }
+    }
+    setPhoto(nearestIndex);
     post('ready');
   }
 
