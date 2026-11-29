@@ -99,34 +99,22 @@ class TransitOverlay {
     final span = b.latSpan > b.lonSpan ? b.latSpan : b.lonSpan;
     if (span > TransitLinesClient.maxSpanHeavy) return const TransitOverlayData(zoomHint: true);
     Object? error;
-    final osmLines = data.lines.linesIn(b, cancel: cancel).catchError((Object e) {
+    final linesRequest = data.lines.linesIn(b, cancel: cancel).catchError((Object e) {
       error = e;
       return <TransitLine>[];
     });
-    final stops = (data.motis != null && span <= maxStopSpan)
-        ? data.motis!.stopsIn(b, cancel: cancel).catchError((Object e) {
+    final stopsRequest = span <= maxStopSpan
+        ? data.lines.stopsIn(b, cancel: cancel).catchError((Object e) {
             error ??= e;
             return <TransitStop>[];
           })
         : Future.value(<TransitStop>[]);
-    // Les tracés GTFS complètent les relations OpenStreetMap sans masquer les données déjà disponibles.
-    final timetableLines = (data.motis != null && span <= maxStopSpan * 3)
-        ? data.motis!.linesIn(b, cancel: cancel).catchError((Object e) {
-            error ??= e;
-            return <TransitLine>[];
-          })
-        : Future.value(<TransitLine>[]);
-    final osm = await osmLines;
-    final s = await stops;
-    final gtfs = await timetableLines;
-    final merged = mergeLines(osm, gtfs);
-    return TransitOverlayData(lines: merged, stops: s, error: merged.isEmpty && s.isEmpty ? error : null);
+    final lines = await linesRequest;
+    final stops = await stopsRequest;
+    return TransitOverlayData(lines: lines, stops: stops, error: lines.isEmpty && stops.isEmpty ? error : null);
   }
 
-  /// Fusionne les relations OSM et les tracés issus des voyages GTFS actifs.
-  ///
-  /// OSM garde la priorité pour ses noms, opérateurs et couleurs. Les formes de Transitous complètent
-  /// les relations partielles ; des formes identiques ne sont ajoutées qu'une fois.
+  /// Combines duplicate route records while preserving the original OSM metadata.
   static List<TransitLine> mergeLines(List<TransitLine> osm, List<TransitLine> gtfs) {
     final merged = <TransitLine>[...osm];
     final indexes = <String, List<int>>{};
