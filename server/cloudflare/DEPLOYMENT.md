@@ -61,7 +61,7 @@ npm run deploy
 curl https://strasse-server.lastapps888.workers.dev/v1/health
 ```
 
-La réponse attendue de la route de santé est `{"ok":true}`. Faites ensuite un envoi réel depuis Strasse : l'interface ne confirme l'envoi que si Resend accepte le message. Un Worker avec secrets absents renvoie volontairement une erreur explicite et ne prétend pas que le mail est parti.
+La réponse attendue de la route de santé est `{"ok":true}`. Faites ensuite un envoi réel depuis Strasse : l'interface ne confirme l'envoi que si Cloudflare Email Service ou Resend accepte le message. Un Worker sans fournisseur d'e-mail configuré renvoie volontairement une erreur explicite et ne prétend pas que le mail est parti.
 
 ## 5. Configurer les builds Strasse
 
