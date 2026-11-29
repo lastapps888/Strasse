@@ -148,6 +148,6 @@ class TransitOverlay {
 
   static List<MapPin> pins(List<TransitStop> stops, void Function(TransitStop) onTap) => [
         for (final s in stops.take(maxStops))
-          MapPin(id: 'stop:${s.id}', point: s.point, color: transitModeColor(s.modes.isEmpty ? 'bus' : s.modes.first), radius: 6, onTap: () => onTap(s)),
+          MapPin(id: 'stop:${s.id}', point: s.point, color: transitModeColor(s.modes.isEmpty ? '' : s.modes.first), radius: 6, onTap: () => onTap(s)),
       ];
 }
