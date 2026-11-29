@@ -12,6 +12,7 @@ database_id = "REMPLACER_PAR_L_ID_D1"
 # Envoi transactionnel intégré à Cloudflare Email Service (aucune clé Resend nécessaire).
 [[send_email]]
 name = "EMAIL"
+remote = true
 
 
 # Secrets requis pour le relais des retours (ne jamais les ajouter au dépôt ou à l’application) :
