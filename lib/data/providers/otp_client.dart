@@ -90,6 +90,7 @@ query StrassePlan(
           }
           headsign
           legGeometry { points }
+          tripOnServiceDate { trip { gtfsId } }
           stopCalls {
             stopLocation {
               __typename
@@ -368,8 +369,9 @@ query StrassePlan(
         routeColor: route?['color']?.toString(),
         routeTextColor: route?['textColor']?.toString(),
         realTime: start.realTime || end.realTime || allCalls.any((call) => call.realTime),
-        tripId: leg['tripOnServiceDate'] is Map
-            ? (leg['tripOnServiceDate'] as Map)['gtfsId']?.toString()
+        tripId: leg['tripOnServiceDate'] is Map &&
+                (leg['tripOnServiceDate'] as Map)['trip'] is Map
+            ? ((leg['tripOnServiceDate'] as Map)['trip'] as Map)['gtfsId']?.toString()
             : null,
         fromStopId: fromStop is Map ? fromStop['gtfsId']?.toString() : null,
         toStopId: toStop is Map ? toStop['gtfsId']?.toString() : null,
