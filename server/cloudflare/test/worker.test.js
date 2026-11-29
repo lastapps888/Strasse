@@ -177,7 +177,12 @@ test('Tripadvisor nearby proxies credentials and bounded search parameters', asy
   globalThis.fetch = async (url, options) => {
     requestUrl = new URL(String(url));
     requestOptions = options;
-    return new Response(JSON.stringify({ data: [{ location_id: '123', name: 'Test' }] }), {
+    return new Response(JSON.stringify({ data: [{
+      id: 123,
+      names: [{ language: 'fr', primary: true, value: 'Test' }],
+      coordinates: { latitude: 48.85, longitude: 2.35 },
+      distance_kilometers: 0.1,
+    }] }), {
       status: 200,
       headers: { 'content-type': 'application/json' },
     });
@@ -188,7 +193,7 @@ test('Tripadvisor nearby proxies credentials and bounded search parameters', asy
     });
     const json = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(json.data[0].location_id, '123');
+    assert.equal(json.data[0].id, 123);
     assert.equal(requestUrl.hostname, 'terra.tripadvisor.com');
     assert.equal(requestUrl.pathname, '/api/locations/nearby');
     assert.equal(requestUrl.searchParams.get('category'), 'HOTEL');
@@ -206,7 +211,15 @@ test('Tripadvisor reviews validates IDs and proxies review requests', async () =
   globalThis.fetch = async (url, options) => {
     requestUrl = new URL(String(url));
     requestOptions = options;
-    return new Response(JSON.stringify({ data: [{ id: 'r1', title: 'Très bien' }] }), {
+    return new Response(JSON.stringify({ data: [{
+      id: 123456,
+      title: [{ language: 'fr', primary: true, value: 'Très bien' }],
+      text: [{ language: 'fr', primary: true, value: 'Un avis de test.' }],
+      rating: 5,
+      publish_ts: '2026-11-29T08:00:00Z',
+      travel_date: '2026-11',
+      user: { username: 'test-user' },
+    }] }), {
       status: 200,
       headers: { 'content-type': 'application/json' },
     });
@@ -222,7 +235,7 @@ test('Tripadvisor reviews validates IDs and proxies review requests', async () =
     });
     const json = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(json.data[0].id, 'r1');
+    assert.equal(json.data[0].id, 123456);
     assert.equal(requestUrl.pathname, '/api/locations/12345/reviews');
     assert.equal(requestUrl.searchParams.get('language'), 'fr');
     assert.equal(requestUrl.searchParams.get('size'), '10');
