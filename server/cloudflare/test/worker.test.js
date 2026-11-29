@@ -145,3 +145,83 @@ test('feedback transmet au fournisseur avec les secrets serveur et confirme son 
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test('Tripadvisor nearby validates request and refuses missing credentials', async () => {
+  const request = (query, withKey = true) => worker.fetch(new Request('https://x.test/v1/tripadvisor/nearby?' + query), withKey ? { ...env, TRIPADVISOR_API_KEY: 'terra_test_key' } : env);
+  let response = await request('lat=48.85&lon=2.35&category=RESTAURANT', false);
+  let json = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(json.error.code, 'tripadvisor_not_configured');
+
+  response = await request('lat=200&lon=2.35&category=RESTAURANT');
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.code, 'bad_coordinates');
+
+  response = await request('lat=48.85&lon=2.35&category=OTHER');
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.code, 'bad_category');
+});
+
+test('Tripadvisor nearby proxies credentials and bounded search parameters', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestUrl;
+  let requestOptions;
+  globalThis.fetch = async (url, options) => {
+    requestUrl = new URL(String(url));
+    requestOptions = options;
+    return new Response(JSON.stringify({ data: [{ location_id: '123', name: 'Test' }] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  try {
+    const response = await worker.fetch(new Request('https://x.test/v1/tripadvisor/nearby?lat=48.85&lon=2.35&radius=2&category=HOTEL&size=999'), {
+      ...env, TRIPADVISOR_API_KEY: 'terra_test_key',
+    });
+    const json = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(json.data[0].location_id, '123');
+    assert.equal(requestUrl.hostname, 'terra.tripadvisor.com');
+    assert.equal(requestUrl.pathname, '/api/locations/nearby');
+    assert.equal(requestUrl.searchParams.get('category'), 'HOTEL');
+    assert.equal(requestUrl.searchParams.get('size'), '20');
+    assert.equal(requestOptions.headers['X-API-Key'], 'terra_test_key');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Tripadvisor reviews validates IDs and proxies review requests', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestUrl;
+  let requestOptions;
+  globalThis.fetch = async (url, options) => {
+    requestUrl = new URL(String(url));
+    requestOptions = options;
+    return new Response(JSON.stringify({ data: [{ id: 'r1', title: 'Très bien' }] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  try {
+    let response = await worker.fetch(new Request('https://x.test/v1/tripadvisor/locations/a%2F..%2Fsecret/reviews'), {
+      ...env, TRIPADVISOR_API_KEY: 'terra_test_key',
+    });
+    assert.equal(response.status, 400);
+
+    response = await worker.fetch(new Request('https://x.test/v1/tripadvisor/locations/12345/reviews?language=fr&size=99'), {
+      ...env, TRIPADVISOR_API_KEY: 'terra_test_key',
+    });
+    const json = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(json.data[0].id, 'r1');
+    assert.equal(requestUrl.pathname, '/api/locations/12345/reviews');
+    assert.equal(requestUrl.searchParams.get('language'), 'fr');
+    assert.equal(requestUrl.searchParams.get('size'), '10');
+    assert.equal(requestUrl.searchParams.get('page'), '1');
+    assert.equal(requestOptions.headers['X-API-Key'], 'terra_test_key');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
