@@ -290,6 +290,83 @@ const routes = {
     }
   },
 
+  async kartaviewNearby(request, env, url) {
+    const latRaw = url.searchParams.get('lat');
+    const lngRaw = url.searchParams.get('lng');
+    const lat = Number(latRaw);
+    const lng = Number(lngRaw);
+    const zoomLevel = Number(url.searchParams.get('zoomLevel') || '18');
+    const radius = Number(url.searchParams.get('radius') || '500');
+    if (latRaw == null || latRaw.trim() === '' || lngRaw == null || lngRaw.trim() === '' ||
+        !Number.isFinite(lat) || lat < -90 || lat > 90 ||
+        !Number.isFinite(lng) || lng < -180 || lng > 180) {
+      return fail(400, 'Coordonnées KartaView invalides.', 'bad_coordinates');
+    }
+    if (!Number.isInteger(zoomLevel) || zoomLevel < 10 || zoomLevel > 20 ||
+        !Number.isFinite(radius) || radius < 25 || radius > 1000) {
+      return fail(400, 'Paramètres de recherche KartaView invalides.', 'bad_search_options');
+    }
+
+    const ip = request.headers.get('cf-connecting-ip') || 'x';
+    if (!(await limit(env, 'kartaview:' + await sha256Hex(ip), 60, 3600e3))) {
+      return fail(429, 'Trop de recherches KartaView. Réessayez plus tard.', 'rate_limited');
+    }
+    const upstreamUrl = new URL('https://api.openstreetcam.org/2.0/photo/');
+    upstreamUrl.search = new URLSearchParams({
+      lat: String(lat),
+      lng: String(lng),
+      radius: String(radius),
+      zoomLevel: String(zoomLevel),
+      join: 'sequence',
+      orderBy: 'id',
+      orderDirection: 'desc',
+    }).toString();
+
+    try {
+      const upstream = await fetch(upstreamUrl, { headers: { Accept: 'application/json' } });
+      const payload = await upstream.json();
+      if (!upstream.ok || payload?.status?.apiCode !== 600) {
+        return fail(502, 'KartaView n’a pas fourni les images proches de ce point.', 'kartaview_upstream_error');
+      }
+      return reply(payload);
+    } catch (_) {
+      return fail(502, 'Le service KartaView est momentanément injoignable.', 'kartaview_unreachable');
+    }
+  },
+
+  async kartaviewSequencePhotos(request, env, url, sequenceId) {
+    if (!/^\d{1,12}$/.test(sequenceId) || Number(sequenceId) <= 0 || Number(sequenceId) > 2147483647) {
+      return fail(400, 'Identifiant de séquence KartaView invalide.', 'bad_sequence_id');
+    }
+    const pageRaw = url.searchParams.get('page') || '1';
+    const page = Number(pageRaw);
+    if (!Number.isInteger(page) || page < 1 || page > 100) {
+      return fail(400, 'Page KartaView invalide.', 'bad_page');
+    }
+
+    const ip = request.headers.get('cf-connecting-ip') || 'x';
+    if (!(await limit(env, 'kartaview:' + await sha256Hex(ip), 60, 3600e3))) {
+      return fail(429, 'Trop de requêtes KartaView. Réessayez plus tard.', 'rate_limited');
+    }
+    const upstreamUrl = new URL('https://api.openstreetcam.org/2.0/photo/');
+    upstreamUrl.search = new URLSearchParams({
+      sequenceId,
+      page: String(page),
+      itemsPerPage: '150',
+    }).toString();
+
+    try {
+      const upstream = await fetch(upstreamUrl, { headers: { Accept: 'application/json' } });
+      const payload = await upstream.json();
+      if (!upstream.ok || payload?.status?.apiCode !== 600) {
+        return fail(502, 'KartaView n’a pas fourni les images de cette séquence.', 'kartaview_upstream_error');
+      }
+      return reply(payload);
+    } catch (_) {
+      return fail(502, 'Le service KartaView est momentanément injoignable.', 'kartaview_unreachable');
+    }
+  },
+
   async feedback(request, env) {
     const input = await body(request);
     if (!input || typeof input.message !== 'string') return fail(400, 'Message invalide.', 'bad_request');
@@ -306,8 +383,10 @@ const routes = {
       return fail(429, 'Trop de retours envoyés. Réessayez plus tard.', 'rate_limited');
     }
 
-    if (!env.RESEND_API_KEY || !env.FEEDBACK_TO || !env.FEEDBACK_FROM) {
-      return fail(503, 'Le service de retours n’est pas encore configuré sur le serveur Strasse.', 'feedback_not_configured');
+    const cloudflareEmailAvailable = typeof env.EMAIL?.send === 'function';
+    const resendAvailable = typeof env.RESEND_API_KEY === 'string' && env.RESEND_API_KEY.length > 0;
+    if (!env.FEEDBACK_TO || !env.FEEDBACK_FROM || (!cloudflareEmailAvailable && !resendAvailable)) {
+      return fail(503, 'Configurez Cloudflare Email Sending ou Resend sur le Worker Strasse.', 'feedback_not_configured');
     }
 
     const now = new Date();
@@ -320,6 +399,25 @@ const routes = {
       text: message,
       ...(replyTo ? { reply_to: replyTo } : {}),
     };
+
+    // Cloudflare Email Service est le fournisseur natif recommandé ; Resend reste compatible en secours.
+    if (cloudflareEmailAvailable) {
+      try {
+        const accepted = await env.EMAIL.send({
+          from: env.FEEDBACK_FROM,
+          to: env.FEEDBACK_TO,
+          subject,
+          text: message,
+          ...(replyTo ? { replyTo } : {}),
+        });
+        if (!accepted || typeof accepted.messageId !== 'string' || !accepted.messageId) {
+          return fail(502, 'Cloudflare Email Service n’a pas confirmé l’acceptation du message.', 'feedback_delivery_failed');
+        }
+        return reply({ success: true });
+      } catch (_) {
+        return fail(502, 'Cloudflare Email Service n’a pas accepté le message. Vérifiez le domaine expéditeur et le destinataire autorisé.', 'feedback_delivery_failed');
+      }
+    }
 
     let response;
     let result;
@@ -375,6 +473,9 @@ export default {
       if (m === 'GET' && url.pathname === '/v1/tripadvisor/nearby') return await routes.tripadvisorNearby(request, env, url);
       const tripadvisorReviews = url.pathname.match(/^\/v1\/tripadvisor\/locations\/([^/]+)\/reviews$/);
       if (m === 'GET' && tripadvisorReviews) return await routes.tripadvisorReviews(request, env, url, tripadvisorReviews[1]);
+      if (m === 'GET' && url.pathname === '/v1/kartaview/nearby') return await routes.kartaviewNearby(request, env, url);
+      const kartaviewPhotos = url.pathname.match(/^\/v1\/kartaview\/sequences\/([^/]+)\/photos$/);
+      if (m === 'GET' && kartaviewPhotos) return await routes.kartaviewSequencePhotos(request, env, url, kartaviewPhotos[1]);
       if (m === 'POST' && url.pathname === '/v1/feedback') return await routes.feedback(request, env);
       if (m === 'POST' && url.pathname === '/v1/auth/register') return await routes.register(request, env);
       if (m === 'POST' && url.pathname === '/v1/auth/login') return await routes.login(request, env);
