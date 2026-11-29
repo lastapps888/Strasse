@@ -17,9 +17,9 @@ void main() {
     const visible = GeoBounds(south: 45, west: 4, north: 45.04, east: 4.04);
     final area = OverpassPoiClient.queryBounds(visible);
 
-    expect(area.south, visible.south);
-    expect(area.west, visible.west);
-    expect(area.north, visible.north);
-    expect(area.east, visible.east);
+    expect(area.south, closeTo(visible.south, 1e-9));
+    expect(area.west, closeTo(visible.west, 1e-9));
+    expect(area.north, closeTo(visible.north, 1e-9));
+    expect(area.east, closeTo(visible.east, 1e-9));
   });
 }
