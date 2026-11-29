@@ -325,7 +325,7 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
                     children: [
                       Text('YouTube Music connecté', style: context.tt.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 4),
-                      const Text('Vos playlists et recherches sont consultables ici. Touchez un titre ou une playlist pour ouvrir la lecture dans YouTube Music. Les commandes de lecture restent dans cette application.'),
+                      const Text('Vos playlists et recherches sont consultables ici. Touchez un titre ou une playlist pour ouvrir la lecture dans YouTube Music. Les commandes de lecture se font dans YouTube Music.'),
                     ],
                   ),
                 ),
