@@ -10,7 +10,6 @@ import 'package:strasse/core/core.dart';
 import 'package:strasse/core/storage/app_database.dart';
 import 'package:strasse/core/storage/preferences_store.dart';
 import 'package:strasse/core/storage/secure_store.dart';
-import 'package:strasse/data/providers/motis_client.dart';
 import 'package:strasse/data/providers/otp_client.dart';
 import 'package:strasse/data/providers/transit_lines_client.dart';
 import 'package:strasse/data/providers/account_backend.dart';
@@ -150,30 +149,25 @@ final routingServiceProvider = Provider<RoutingService>((ref) {
     valhalla: [
       for (final p in r.candidates(ServiceCategory.routing)) ValhallaClient(ProviderResolver.normalize(r.urlOf(p)), userAgent: r.config.userAgent),
     ],
-    transit: transitUrl.isEmpty
-        ? const UnavailableTransitRouter()
-        : (transitSel.adapter == 'motis' ? MotisTransitRouter(transitUrl, userAgent: r.config.userAgent) : OtpTransitRouter(transitUrl)),
+    transit: transitUrl.isEmpty ? const UnavailableTransitRouter() : OtpTransitRouter(transitUrl),
     local: LocalRouter(store.graphs),
   );
 });
 
-/// Arrêts, horaires et lignes pour la couche « Transports » de la carte.
-/// Les horaires exigent un fournisseur MOTIS ; les lignes viennent toujours d'OpenStreetMap.
+/// Public transport routes and stops sourced from OpenStreetMap.
 class TransitData {
-  const TransitData({this.motis, required this.lines});
-  final MotisTransitRouter? motis;
+  const TransitData({required this.lines});
   final TransitLinesClient lines;
-  bool get hasTimetables => motis != null;
 }
 
 final transitDataProvider = Provider<TransitData>((ref) {
-  final r = ref.watch(providerResolverProvider);
-  final sel = r.selected(ServiceCategory.transit);
-  final url = ProviderResolver.normalize(r.urlOf(sel));
-  final endpoints = [for (final p in r.candidates(ServiceCategory.roadData)) ProviderResolver.normalize(r.urlOf(p))];
+  final resolver = ref.watch(providerResolverProvider);
+  final endpoints = [
+    for (final provider in resolver.candidates(ServiceCategory.roadData))
+      ProviderResolver.normalize(resolver.urlOf(provider)),
+  ];
   return TransitData(
-    motis: sel.adapter == 'motis' && url.isNotEmpty ? MotisTransitRouter(url, userAgent: r.config.userAgent) : null,
-    lines: TransitLinesClient(endpoints, userAgent: r.config.userAgent),
+    lines: TransitLinesClient(endpoints, userAgent: resolver.config.userAgent),
   );
 });
 
