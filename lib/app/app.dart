@@ -10,6 +10,7 @@ import 'package:strasse/app/theme/app_theme.dart';
 import 'package:strasse/core/core.dart';
 import 'package:strasse/data/providers/providers.dart';
 import 'package:strasse/features/widgets/navigation_widget_sync.dart';
+import 'package:strasse/features/music/music_widgets.dart';
 import 'package:strasse/features/profile/onboarding_page.dart';
 import 'package:strasse/features/settings/settings_model.dart';
 
@@ -115,7 +116,13 @@ class _StrasseAppState extends ConsumerState<StrasseApp> {
         final mq = MediaQuery.of(context);
         return MediaQuery(
           data: mq.copyWith(textScaler: TextScaler.linear((mq.textScaler.scale(1) * s.uiScale).clamp(0.8, 2.0))),
-          child: child ?? const SizedBox.shrink(),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              child ?? const SizedBox.shrink(),
+              if (s.showFloatingMusicPlayer) const FloatingMiniPlayerOverlay(),
+            ],
+          ),
         );
       },
       home: s.onboardingDone ? const AppShell() : const OnboardingPage(),
