@@ -11,6 +11,30 @@ Place place(String name, String? category) => Place(
     );
 
 void main() {
+  group('TripadvisorClient.localizedValue', () {
+    test('prefers French text when several translations are returned', () {
+      expect(
+        TripadvisorClient.localizedValue([
+          {'language': 'en', 'primary': true, 'value': 'The museum'},
+          {'language': 'fr', 'primary': false, 'value': 'Le musée'},
+        ]),
+        'Le musée',
+      );
+    });
+
+    test('falls back to the primary translation and then to a plain string', () {
+      expect(
+        TripadvisorClient.localizedValue([
+          {'language': 'en', 'primary': true, 'value': 'The museum'},
+          {'language': 'de', 'primary': false, 'value': 'Das Museum'},
+        ]),
+        'The museum',
+      );
+      expect(TripadvisorClient.localizedValue('Legacy value'), 'Legacy value');
+      expect(TripadvisorClient.localizedValue(null), isNull);
+    });
+  });
+
   group('TripadvisorClient.categoryFor', () {
     test('maps restaurants and cafés to Tripadvisor restaurants', () {
       expect(TripadvisorClient.categoryFor(place('Le Bistrot', 'Restaurant')), 'RESTAURANT');
