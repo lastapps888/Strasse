@@ -222,6 +222,10 @@ const routes = {
     if (!(await limit(env, 'tripadvisor:' + await sha256Hex(ip), 30, 60e3))) {
       return fail(429, 'Trop de requêtes Tripadvisor. Réessayez dans une minute.', 'rate_limited');
     }
+    // Terra applique une limite partagée de 1 requête/seconde, avec un burst de 5, aux recherches Nearby.
+    if (!(await limit(env, 'tripadvisor:nearby:global', 5, 5e3))) {
+      return fail(429, 'Les recherches Tripadvisor sont momentanément trop nombreuses. Réessayez dans quelques secondes.', 'rate_limited');
+    }
     const requestedSize = Number(url.searchParams.get('size') || 20);
     const size = Number.isInteger(requestedSize) ? Math.max(1, Math.min(20, requestedSize)) : 20;
     const upstreamUrl = new URL('https://terra.tripadvisor.com/api/locations/nearby');
@@ -255,6 +259,9 @@ const routes = {
     const ip = request.headers.get('cf-connecting-ip') || 'x';
     if (!(await limit(env, 'tripadvisor:' + await sha256Hex(ip), 30, 60e3))) {
       return fail(429, 'Trop de requêtes Tripadvisor. Réessayez dans une minute.', 'rate_limited');
+    }
+    if (!(await limit(env, 'tripadvisor:reviews:global', 5, 1e3))) {
+      return fail(429, 'Les avis Tripadvisor sont momentanément trop sollicités. Réessayez dans quelques secondes.', 'rate_limited');
     }
     const language = url.searchParams.get('language') || 'fr';
     if (!/^[a-z]{2}$/.test(language)) {
