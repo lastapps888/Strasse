@@ -13,4 +13,4 @@ Objective: No usage data leaves the device without user action, and nothing is s
 
 ## What the project cannot guarantee
 - Text-to-speech (TTS) relies on the system’s native engine. On Android, this is often the Google TTS engine; its behavior—such as whether it operates offline or which voices are downloaded—is determined by the device's own settings.
-- Map servers, geocoders, Valhalla, Overpass, and Transitous will receive the device's IP address along with the requested area or coordinates. To avoid this, you may host these services yourself.
+- Map servers, geocoders, Valhalla, and Overpass receive the device's IP address along with the requested area or coordinates. To avoid this, you may host these services yourself.
