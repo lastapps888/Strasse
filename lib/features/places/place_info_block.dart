@@ -256,7 +256,7 @@ class PlaceInfoBlock extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.only(top: 5),
           child: Text(
-            'Images communautaires Mapillary. La couverture dépend des prises de vue disponibles à proximité.',
+            'Images de rue communautaires Mapillary ou KartaView. Strasse choisit automatiquement une source disponible ; la couverture dépend des prises de vue publiées à proximité.',
             style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
           ),
         ),
