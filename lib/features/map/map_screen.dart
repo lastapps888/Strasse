@@ -104,7 +104,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     }
   }
 
-  /// Couche « Transports en commun » : lignes (OpenStreetMap) et arrêts (Transitous) de la zone visible.
+  /// Couche « Transports en commun » : lignes et arrêts publiés pour la zone visible.
   Future<void> _loadTransit() async {
     final c = _map;
     if (c == null) return;
