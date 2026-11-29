@@ -76,7 +76,7 @@ class TransitLinesClient {
     const filters = [
       'nwr["highway"="bus_stop"]["name"]',
       'nwr["public_transport"~"^(platform|stop_position)$"]["name"]',
-      'nwr["railway"~"^(station|halt|tram_stop|subway_entrance)$"]["name"]',
+      'nwr["railway"~"^(station|halt|platform|tram_stop|subway_entrance)$"]["name"]',
     ];
     return '[out:json][timeout:20];(${filters.map((filter) => '$filter($box);').join()});out center tags $limit;';
   }
@@ -132,12 +132,12 @@ class TransitLinesClient {
       if (lat == null || lon == null) continue;
       final railway = '${tags['railway'] ?? ''}'.toLowerCase();
       final highway = '${tags['highway'] ?? ''}'.toLowerCase();
-      final publicTransport = '${tags['public_transport'] ?? ''}'.toLowerCase();
       final modes = <String>{
-        if (railway == 'station' || railway == 'halt') 'RAIL',
-        if (railway == 'tram_stop') 'TRAM',
-        if (railway == 'subway_entrance') 'SUBWAY',
-        if (highway == 'bus_stop' || publicTransport.isNotEmpty) 'BUS',
+        if (railway == 'station' || railway == 'halt' || tags['train'] == 'yes') 'RAIL',
+        if (railway == 'tram_stop' || tags['tram'] == 'yes') 'TRAM',
+        if (railway == 'subway_entrance' || tags['subway'] == 'yes') 'SUBWAY',
+        if (highway == 'bus_stop' || tags['bus'] == 'yes' || tags['trolleybus'] == 'yes') 'BUS',
+        if (tags['light_rail'] == 'yes') 'LIGHT_RAIL',
       };
       final type = element['type']?.toString() ?? 'node';
       final id = element['id']?.toString();
