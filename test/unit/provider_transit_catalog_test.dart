@@ -11,12 +11,8 @@ void main() {
       );
     });
 
-    test('Transitous is not automatically recommended for the proprietary Strasse build', () {
-      final transitous = ProviderCatalog.byId('transitous');
-      expect(transitous, isNotNull);
-      expect(transitous!.recommended, isFalse);
-      expect(transitous.limits, contains('code source complet'));
-      expect(transitous.limits, contains('licence open source'));
+    test('Transitous is not available in the proprietary Strasse build', () {
+      expect(ProviderCatalog.byId('transitous'), isNull);
     });
   });
 }
