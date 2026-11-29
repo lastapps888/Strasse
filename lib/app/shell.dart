@@ -7,7 +7,6 @@ import 'package:strasse/app/widgets/nav_helpers.dart';
 import 'package:strasse/data/providers/providers.dart';
 import 'package:strasse/features/library/library_screen.dart';
 import 'package:strasse/features/music/music_screen.dart';
-import 'package:strasse/features/music/music_widgets.dart';
 import 'package:strasse/features/home/home_screen.dart';
 import 'package:strasse/features/map/map_screen.dart';
 import 'package:strasse/features/settings/settings_screen.dart';
@@ -76,7 +75,6 @@ class AppShell extends ConsumerWidget {
                     )
                   : stack,
             ),
-            if (s.showFloatingMusicPlayer) const FloatingMiniPlayerOverlay(),
           ],
         ),
         bottomNavigationBar: landscape
