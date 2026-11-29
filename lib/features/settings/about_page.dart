@@ -48,7 +48,7 @@ class AboutPage extends StatelessWidget {
         const ListTile(leading: Icon(Icons.layers_outlined), title: Text('MapLibre'), subtitle: Text('Moteur d\'affichage cartographique libre.')),
         const ListTile(leading: Icon(Icons.route_outlined), title: Text('Valhalla'), subtitle: Text('Moteur de calcul d\'itinéraires libre (licence MIT), utilisé via le serveur configuré.')),
         const ListTile(leading: Icon(Icons.search_rounded), title: Text('Nominatim'), subtitle: Text('Géocodage à partir des données OpenStreetMap, via le serveur configuré.')),
-        const ListTile(leading: Icon(Icons.directions_transit_outlined), title: Text('Transitous (MOTIS) / GTFS'), subtitle: Text('Transports en commun : horaires des opérateurs (GTFS) agrégés par Transitous, ou votre propre serveur OpenTripPlanner.')),
+        const ListTile(leading: Icon(Icons.directions_transit_outlined), title: Text('Données de transport OpenStreetMap'), subtitle: Text('Lignes et arrêts cartographiés par les contributeurs. Les itinéraires nécessitent un serveur OpenTripPlanner configuré.')),
         ListTile(
           leading: const Icon(Icons.description_outlined),
           title: const Text('Licences des composants'),
