@@ -20,19 +20,29 @@ Initialisez ensuite le schéma distant :
 npm run db:init
 ```
 
-## 2. Configurer Resend
+## 2. Configurer l'envoi d'e-mails Cloudflare (recommandé)
 
-Vérifiez d'abord le domaine expéditeur dans Resend. Puis enregistrez les trois valeurs comme secrets Cloudflare (ne les écrivez jamais dans Git, dans `config/env.json` ou dans l'application) :
+Le dépôt déclare déjà le binding `EMAIL` dans `wrangler.toml`. Dans le tableau de bord Cloudflare, ouvrez **Compute > Email Service > Email Sending**, puis activez un domaine expéditeur qui utilise le DNS Cloudflare. Cloudflare configure les entrées SPF, DKIM et DMARC nécessaires. Ajoutez et vérifiez ensuite l'adresse qui recevra les retours.
+
+Enregistrez les deux adresses comme secrets Worker (ne les écrivez jamais dans Git, dans `config/env.json` ou dans l'application) :
 
 ```bash
-npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put FEEDBACK_TO
 npx wrangler secret put FEEDBACK_FROM
 ```
 
-- `RESEND_API_KEY` : clé API Resend.
-- `FEEDBACK_TO` : adresse qui reçoit les retours.
-- `FEEDBACK_FROM` : expéditeur du domaine vérifié, par exemple `Strasse <retours@votre-domaine.fr>`.
+- `FEEDBACK_TO` : adresse de réception vérifiée dans Cloudflare Email Service.
+- `FEEDBACK_FROM` : expéditeur appartenant au domaine activé, par exemple `Strasse <retours@votre-domaine.fr>`.
+
+Sur le forfait Workers Free, l'envoi est gratuit vers les destinataires vérifiés du compte. Pour envoyer à des destinataires non vérifiés, Cloudflare demande le forfait Workers Paid. La limite quotidienne dépend de l'ancienneté et de la réputation du compte.
+
+### Fournisseur secondaire : Resend
+
+Le Worker conserve Resend comme solution de secours. Pour l'utiliser, vérifiez un domaine expéditeur dans Resend et ajoutez `RESEND_API_KEY` comme secret :
+
+```bash
+npx wrangler secret put RESEND_API_KEY
+```
 
 ## 3. Configurer Tripadvisor Terra (facultatif)
 
