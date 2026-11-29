@@ -66,7 +66,7 @@ Enable **Places API (New)** and configure billing/restrictions for the Android a
 
 ### Public transport
 
-`STRASSE_OTP_URL` must point to an OpenTripPlanner server built with a valid GTFS feed and OpenStreetMap street data. Strasse does not include a universal free public OTP endpoint; a deployment URL must be supplied by the operator.
+`STRASSE_OTP_URL` must point to an OpenTripPlanner server built with a valid GTFS feed and OpenStreetMap street data. There is no universal free public OTP endpoint; a deployment URL must be supplied by the operator. French open GTFS and GTFS-Realtime datasets are indexed on [transport.data.gouv.fr](https://transport.data.gouv.fr/), but real-time service exists only when the transport operator publishes it. Transitous offers a public no-key MOTIS endpoint, but its API policy requires the consuming app to be non-commercial and its full source to be published under an open-source licence. Strasse's current repository licence is proprietary/restrictive, so Transitous is not enabled as the default. Navitia also offers multi-modal routing and schedules, but requires a token issued by a transport authority or service provider. No free public provider currently offers the same coverage and unrestricted access without these conditions.
 
 ## Backend
 Variables in `backend/.env.example` (secrets to be generated, `DATABASE_URL`, `REDIS_URL`, `ADMIN_TOKEN`, `TRAFFIC_PROVIDER`, `TOMTOM_API_KEY`, `SYNC_ENCRYPTION_KEY`, CORS). If no traffic provider is configured, no traffic data will be displayed (no data is fabricated).
