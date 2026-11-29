@@ -37,7 +37,7 @@ These optional services use public client identifiers or API keys. They are neve
 | `STRASSE_YOUTUBE_SERVER_CLIENT_ID` | Google OAuth Web/server client ID | YouTube Music |
 | `STRASSE_YOUTUBE_REVERSED_CLIENT_ID` | Reversed iOS OAuth client ID, used by `tool/patch_platforms.py` to register the callback URL scheme | iOS YouTube Music |
 | `STRASSE_GOOGLE_PLACES_API_KEY` | Google Places API (New) details, ratings and reviews | Google reviews |
-| `STRASSE_MAPILLARY_ACCESS_TOKEN` | MapillaryJS street-level imagery (public client access token) | no; MapillaryJS falls back to the Mapillary web app |
+| `STRASSE_MAPILLARY_ACCESS_TOKEN` | MapillaryJS street-level imagery (public client access token) | no; KartaView is used automatically when no token is supplied |
 | `STRASSE_OPENTRIPMAP_KEY` | OpenTripMap tourism information | Optional tourism enrichment |
 
 ### Spotify
