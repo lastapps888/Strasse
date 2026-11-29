@@ -132,12 +132,16 @@ class TransitLinesClient {
       if (lat == null || lon == null) continue;
       final railway = '${tags['railway'] ?? ''}'.toLowerCase();
       final highway = '${tags['highway'] ?? ''}'.toLowerCase();
+      final publicTransport = '${tags['public_transport'] ?? ''}'.toLowerCase();
       final modes = <String>{
-        if (railway == 'station' || railway == 'halt' || tags['train'] == 'yes') 'RAIL',
-        if (railway == 'tram_stop' || tags['tram'] == 'yes') 'TRAM',
-        if (railway == 'subway_entrance' || tags['subway'] == 'yes') 'SUBWAY',
+        if (railway == 'station' || railway == 'halt' || tags['train'] == 'yes' || railway == 'platform' && tags['train'] == 'yes') 'RAIL',
+        if (railway == 'tram_stop' || tags['tram'] == 'yes' || railway == 'platform' && tags['tram'] == 'yes') 'TRAM',
+        if (railway == 'subway_entrance' || tags['subway'] == 'yes' || railway == 'platform' && tags['subway'] == 'yes') 'SUBWAY',
         if (highway == 'bus_stop' || tags['bus'] == 'yes' || tags['trolleybus'] == 'yes') 'BUS',
-        if (tags['light_rail'] == 'yes') 'LIGHT_RAIL',
+        if (tags['light_rail'] == 'yes' || railway == 'platform' && tags['light_rail'] == 'yes') 'LIGHT_RAIL',
+        if (publicTransport == 'platform' && tags['bus'] == 'yes') 'BUS',
+        if (publicTransport == 'platform' && tags['train'] == 'yes') 'RAIL',
+        if (publicTransport == 'platform' && tags['tram'] == 'yes') 'TRAM',
       };
       final type = element['type']?.toString() ?? 'node';
       final id = element['id']?.toString();
@@ -146,7 +150,7 @@ class TransitLinesClient {
         id: 'osm:$type/$id',
         name: name.trim(),
         point: GeoPoint(lat, lon),
-        modes: modes.isEmpty ? const ['BUS'] : modes.toList()..sort(),
+        modes: modes.toList()..sort(),
       );
     }
     return unique.values.toList(growable: false);
