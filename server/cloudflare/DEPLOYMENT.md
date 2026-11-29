@@ -1,6 +1,6 @@
 # Déployer le serveur Cloudflare Strasse
 
-Le Worker reçoit les retours envoyés depuis l'écran « Envoyer un retour » et les relaie par Resend. Le serveur utilise également D1 pour la limitation de fréquence et les fonctions de compte, synchronisation et signalements.
+Le Worker reçoit les retours envoyés depuis l'écran « Envoyer un retour » et les relaie par Cloudflare Email Service (ou Resend en secours). Il sert aussi de relais limité pour les images de rue KartaView. Le serveur utilise D1 pour les limitations de fréquence et les fonctions de compte, synchronisation et signalements.
 
 ## 1. Créer la base D1
 
