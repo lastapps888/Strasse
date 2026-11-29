@@ -197,13 +197,15 @@ const routes = {
       return fail(503, 'Le service Tripadvisor n’est pas configuré sur le serveur Strasse.', 'tripadvisor_not_configured');
     }
 
-    const lat = Number(url.searchParams.get('lat'));
-    const lon = Number(url.searchParams.get('lon'));
+    const latRaw = url.searchParams.get('lat');
+    const lonRaw = url.searchParams.get('lon');
+    const lat = Number(latRaw);
+    const lon = Number(lonRaw);
     const radius = Number(url.searchParams.get('radius') || '1');
     const category = (url.searchParams.get('category') || 'ATTRACTION').toUpperCase();
     const locale = url.searchParams.get('locale') || 'fr-FR';
     const allowedCategories = new Set(['RESTAURANT', 'HOTEL', 'ATTRACTION']);
-    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+    if (latRaw == null || latRaw.trim() === '' || lonRaw == null || lonRaw.trim() === '' || !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
       return fail(400, 'Coordonnées géographiques invalides.', 'bad_coordinates');
     }
     if (!Number.isFinite(radius) || radius <= 0 || radius > 8) {
@@ -216,6 +218,10 @@ const routes = {
       return fail(400, 'Langue Tripadvisor invalide.', 'bad_locale');
     }
 
+    const ip = request.headers.get('cf-connecting-ip') || 'x';
+    if (!(await limit(env, 'tripadvisor:' + await sha256Hex(ip), 30, 60e3))) {
+      return fail(429, 'Trop de requêtes Tripadvisor. Réessayez dans une minute.', 'rate_limited');
+    }
     const requestedSize = Number(url.searchParams.get('size') || 20);
     const size = Number.isInteger(requestedSize) ? Math.max(1, Math.min(20, requestedSize)) : 20;
     const upstreamUrl = new URL('https://terra.tripadvisor.com/api/locations/nearby');
@@ -243,8 +249,12 @@ const routes = {
     if (!env.TRIPADVISOR_API_KEY) {
       return fail(503, 'Le service Tripadvisor n’est pas configuré sur le serveur Strasse.', 'tripadvisor_not_configured');
     }
-    if (!/^[A-Za-z0-9_-]{1,80}$/.test(locationId)) {
+    if (!/^\d{1,10}$/.test(locationId) || Number(locationId) > 2147483647) {
       return fail(400, 'Identifiant Tripadvisor invalide.', 'bad_location_id');
+    }
+    const ip = request.headers.get('cf-connecting-ip') || 'x';
+    if (!(await limit(env, 'tripadvisor:' + await sha256Hex(ip), 30, 60e3))) {
+      return fail(429, 'Trop de requêtes Tripadvisor. Réessayez dans une minute.', 'rate_limited');
     }
     const language = url.searchParams.get('language') || 'fr';
     if (!/^[a-z]{2}$/.test(language)) {
