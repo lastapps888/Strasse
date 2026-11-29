@@ -155,9 +155,9 @@ class TripadvisorClient {
       }
       if (best == null) return null;
 
-      final locationId = '\${best['location_id'] ?? best['id']}';
+      final locationId = '${best['location_id'] ?? best['id']}';
       final reviewResponse = await _dio.get<Map<String, dynamic>>(
-        '/v1/tripadvisor/locations/\${Uri.encodeComponent(locationId)}/reviews',
+        '/v1/tripadvisor/locations/${Uri.encodeComponent(locationId)}/reviews',
         queryParameters: {'language': 'fr', 'size': 5, 'page': 1},
       );
       final rawReviews = reviewResponse.data?['data'];
@@ -186,8 +186,8 @@ class TripadvisorClient {
 
       return TripadvisorPlaceReviews(
         placeName: best['name'] as String,
-        rating: double.tryParse('\${best['rating'] ?? ''}'),
-        reviewCount: int.tryParse('\${best['num_reviews'] ?? 0}') ?? 0,
+        rating: double.tryParse('${best['rating'] ?? ''}'),
+        reviewCount: int.tryParse('${best['num_reviews'] ?? 0}') ?? 0,
         reviews: reviews,
         url: best['web_url'] as String?,
       );
