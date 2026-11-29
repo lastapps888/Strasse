@@ -306,7 +306,6 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
   window.move = function(delta) { setPhoto(index + delta); };
 
   async function start() {
-    if (!window.pannellum) throw new Error('Le visualiseur 360° ne s’est pas chargé.');
     const nearbyPath = '/v1/kartaview/nearby?lat=' + encodeURIComponent(lat) +
       '&lng=' + encodeURIComponent(lng) + '&radius=500&zoomLevel=18';
     const nearby = await getJson(nearbyPath);
