@@ -20,7 +20,6 @@ class AppConfig {
     this.spotifyClientId = '',
     this.youtubeIosClientId = '',
     this.youtubeServerClientId = '',
-    this.googlePlacesApiKey = '',
     this.mapillaryAccessToken = '',
     this.contact = '',
   });
@@ -45,7 +44,6 @@ class AppConfig {
     spotifyClientId: String.fromEnvironment('STRASSE_SPOTIFY_CLIENT_ID'),
     youtubeIosClientId: String.fromEnvironment('STRASSE_YOUTUBE_IOS_CLIENT_ID'),
     youtubeServerClientId: String.fromEnvironment('STRASSE_YOUTUBE_SERVER_CLIENT_ID'),
-    googlePlacesApiKey: String.fromEnvironment('STRASSE_GOOGLE_PLACES_API_KEY'),
     mapillaryAccessToken: String.fromEnvironment('STRASSE_MAPILLARY_ACCESS_TOKEN'),
     contact: String.fromEnvironment('STRASSE_CONTACT'),
   );
@@ -72,7 +70,6 @@ class AppConfig {
   final String spotifyClientId;
   final String youtubeIosClientId;
   final String youtubeServerClientId;
-  final String googlePlacesApiKey;
 
   /// Jeton d'accès client MapillaryJS (public, aucune clé secrète côté application).
   final String mapillaryAccessToken;
