@@ -347,23 +347,6 @@ class ProviderCatalog {
       features: ['Cuisine', 'Horaires', 'Site Internet'],
     ),
 
-    ServiceProvider(
-      id: 'google-places-reviews',
-      category: ServiceCategory.googlePlacesReviews,
-      name: 'Google Places — Notes et avis',
-      description: 'Récupère la note, le nombre de notes et jusqu’à cinq avis publics pour un lieu correspondant.',
-      kind: ProviderKind.credentials,
-      baseUrl: 'https://places.googleapis.com/v1',
-      adapter: 'google-places',
-      recommended: true,
-      fields: [ProviderField('apiKey', 'Clé API Google Places', secret: true, hint: 'Clé API avec Places API (New) activée')],
-      license: 'Données et attribution Google Maps.',
-      termsUrl: 'https://maps.google.com/help/terms_maps/',
-      docUrl: 'https://developers.google.com/maps/documentation/places/web-service/place-details',
-      limits: 'Clé Google Places et facturation Google Cloud requises. Les champs rating et userRatingCount relèvent du SKU Enterprise ; les avis relèvent du SKU Enterprise + Atmosphere et peuvent entraîner des frais. La recherche n’affiche rien si aucun lieu suffisamment proche et correspondant n’est trouvé.',
-      features: ['Note moyenne', 'Nombre de notes', 'Jusqu’à 5 avis', 'Lien Google Maps'],
-    ),
-
     // ------------------------------------------------------------------ Réservations
     ServiceProvider(
       id: 'booking-official',
