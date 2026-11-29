@@ -12,6 +12,7 @@ class TransitCall {
     this.scheduledDeparture,
     this.track,
     this.cancelled = false,
+    this.realTime = false,
   });
 
   final String name;
@@ -29,6 +30,7 @@ class TransitCall {
   /// Quai / voie, quand l'opérateur le publie.
   final String? track;
   final bool cancelled;
+  final bool realTime;
 
   DateTime? get time => departure ?? arrival;
   DateTime? get scheduledTime => scheduledDeparture ?? scheduledArrival;
