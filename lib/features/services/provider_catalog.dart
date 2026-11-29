@@ -275,7 +275,7 @@ class ProviderCatalog {
       needsSetup: true,
       license: 'Logiciel LGPL ; données selon l\'opérateur (France : licences ouvertes sur transport.data.gouv.fr).',
       docUrl: 'https://docs.opentripplanner.org/en/latest/apis/Apis/',
-      limits: 'Il n\'existe pas d\'instance publique universelle : Strasse ne présume pas d\'une adresse. Un kit Docker (otp/) alimenté depuis transport.data.gouv.fr est fourni. Sans instance, le mode Transports est indiqué comme indisponible. Le temps réel n\'est affiché que si l\'opérateur le publie.',
+      limits: 'Il n\'existe pas d\'instance publique universelle : Strasse ne présume pas d\'une adresse. Il faut déployer votre propre serveur OpenTripPlanner et l\'alimenter avec des flux GTFS/GTFS-Realtime et des données OpenStreetMap. Les flux français ouverts sont référencés sur transport.data.gouv.fr. Sans instance configurée, le mode Transports est indiqué comme indisponible. Le temps réel n\'est affiché que si l\'opérateur le publie.',
       features: ['Itinéraires multimodaux', 'Horaires', 'Perturbations (si publiées)'],
     ),
 
