@@ -7,6 +7,10 @@ on:
     branches: [main, beta6-work, Strasse-beta]
   workflow_dispatch:
 
+concurrency:
+  group: flutter-checks-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
