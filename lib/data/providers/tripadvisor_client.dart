@@ -71,7 +71,7 @@ class TripadvisorClient {
 
   /// Terra renvoie les noms, titres et textes sous forme de traductions {language, primary, value}.
   /// On privilégie le français, puis la traduction primaire, puis la première valeur disponible.
-  static String? _localizedValue(Object? raw) {
+  static String? localizedValue(Object? raw) {
     if (raw is String) return raw;
     if (raw is! List) return null;
     final entries = raw.whereType<Map>().map((entry) => Map<String, dynamic>.from(entry)).toList();
@@ -155,7 +155,7 @@ class TripadvisorClient {
       for (final raw in rawLocations) {
         if (raw is! Map) continue;
         final location = Map<String, dynamic>.from(raw);
-        final name = _localizedValue(location['names']);
+        final name = localizedValue(location['names']);
         final id = location['id'] ?? location['location_id'];
         if (name == null || id == null || !_sameName(place.name, name)) continue;
 
@@ -190,8 +190,8 @@ class TripadvisorClient {
         for (final raw in rawReviews.take(5)) {
           if (raw is! Map) continue;
           final item = Map<String, dynamic>.from(raw);
-          final text = _localizedValue(item['text'])?.trim() ?? '';
-          final title = _localizedValue(item['title'])?.trim() ?? '';
+          final text = localizedValue(item['text'])?.trim() ?? '';
+          final title = localizedValue(item['title'])?.trim() ?? '';
           final rating = (item['rating'] as num?)?.toDouble();
           if (text.isEmpty || rating == null) continue;
           final user = item['user'];
@@ -206,14 +206,14 @@ class TripadvisorClient {
             publishedDate: item['publish_ts'] as String? ?? item['published_date'] as String?,
             travelDate: item['travel_date'] as String?,
             url: item['url'] as String?,
-            ownerResponse: owner is Map ? _localizedValue(owner['text']) : null,
+            ownerResponse: owner is Map ? localizedValue(owner['text']) : null,
           ));
         }
       }
 
       final ratings = best['traveler_ratings'];
       final overall = ratings is Map ? ratings['overall'] : null;
-      final bestName = _localizedValue(best['names']) ?? place.name;
+      final bestName = localizedValue(best['names']) ?? place.name;
       final bestRating = overall is Map ? (overall['rating'] as num?)?.toDouble() : null;
       final bestReviewCount = overall is Map ? (overall['count'] as num?)?.toInt() ?? 0 : 0;
       final urls = best['urls'];
