@@ -2,14 +2,12 @@ import 'package:dio/dio.dart';
 import 'package:strasse/core/core.dart';
 import 'package:strasse/domain/domain.dart';
 
-/// Fournisseur de transports en commun : interface indépendante du moteur.
 abstract class TransitRouter {
   bool get available;
   String get unavailableReason;
   Future<List<TransitItinerary>> plan(GeoPoint from, GeoPoint to, {DateTime? departAt});
 }
 
-/// Aucune source de données configurée : on le dit clairement, sans inventer ni horaires ni correspondances.
 class UnavailableTransitRouter implements TransitRouter {
   const UnavailableTransitRouter();
 
@@ -18,7 +16,7 @@ class UnavailableTransitRouter implements TransitRouter {
 
   @override
   String get unavailableReason =>
-      'Aucune source de données de transports en commun (GTFS) n\'est configurée. '
+      'Aucune source de données de transports en commun (GTFS) n’est configurée. '
       'Renseignez un serveur OpenTripPlanner dans Réglages > Services pour activer cette fonction.';
 
   @override
@@ -26,60 +24,208 @@ class UnavailableTransitRouter implements TransitRouter {
       throw Failure(FailureKind.notConfigured, unavailableReason, code: 'transit_unavailable');
 }
 
-/// Client OpenTripPlanner (API REST `/otp/routers/default/plan`), alimenté par vos flux GTFS.
 class OtpTransitRouter implements TransitRouter {
   OtpTransitRouter(this.baseUrl, {Dio? dio})
       : _dio = dio ??
             Dio(BaseOptions(
               baseUrl: baseUrl,
-              connectTimeout: const Duration(seconds: 8),
-              receiveTimeout: const Duration(seconds: 20),
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 35),
+              sendTimeout: const Duration(seconds: 10),
+              headers: const {'Accept': 'application/json', 'Accept-Language': 'fr'},
             ));
+
+  static const String endpointPath = '/otp/gtfs/v1';
+
+  static const String planQuery = r'''
+query StrassePlan(
+  $origin: PlanLabeledLocationInput!,
+  $destination: PlanLabeledLocationInput!,
+  $dateTime: PlanDateTimeInput!,
+  $first: Int!
+) {
+  planConnection(
+    origin: $origin,
+    destination: $destination,
+    dateTime: $dateTime,
+    first: $first,
+    modes: { transitOnly: true }
+  ) {
+    edges {
+      node {
+        start
+        end
+        duration
+        numberOfTransfers
+        walkDistance
+        legs {
+          mode
+          distance
+          start {
+            scheduledTime
+            estimated { time }
+          }
+          end {
+            scheduledTime
+            estimated { time }
+          }
+          from {
+            name
+            lat
+            lon
+            stop { gtfsId platformCode }
+          }
+          to {
+            name
+            lat
+            lon
+            stop { gtfsId platformCode }
+          }
+          route {
+            shortName
+            longName
+            color
+            textColor
+            agency { name }
+          }
+          headsign
+          legGeometry { points }
+          stopCalls {
+            stopLocation {
+              __typename
+              ... on Stop {
+                name
+                lat
+                lon
+                gtfsId
+                platformCode
+              }
+            }
+            schedule {
+              time {
+                ... on ArrivalDepartureTime {
+                  arrival
+                  departure
+                }
+                ... on TimeWindow {
+                  start
+                  end
+                }
+              }
+            }
+            realTime {
+              canceled
+              arrival { time }
+              departure { time }
+            }
+          }
+        }
+      }
+    }
+    routingErrors {
+      code
+      description
+      inputField
+    }
+  }
+}
+''';
 
   final String baseUrl;
   final Dio _dio;
 
   @override
-  bool get available => baseUrl.isNotEmpty;
+  bool get available => baseUrl.trim().isNotEmpty;
 
   @override
-  String get unavailableReason => 'Le serveur de transports en commun n\'est pas configuré.';
+  String get unavailableReason => 'Le serveur de transports en commun n’est pas configuré.';
 
   @override
   Future<List<TransitItinerary>> plan(GeoPoint from, GeoPoint to, {DateTime? departAt}) async {
-    final t = departAt ?? DateTime.now();
+    if (!available) throw Failure(FailureKind.notConfigured, unavailableReason, code: 'transit_unavailable');
+    final time = departAt ?? DateTime.now();
     try {
-      final r = await _dio.get<Map<String, dynamic>>(
-        '/otp/routers/default/plan',
-        queryParameters: {
-          'fromPlace': '${from.lat},${from.lon}',
-          'toPlace': '${to.lat},${to.lon}',
-          'mode': 'TRANSIT,WALK',
-          'date': '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}',
-          'time': formatClock(t),
-          'numItineraries': 4,
-          'showIntermediateStops': true,
-          'locale': 'fr',
+      final response = await _dio.post<Map<String, dynamic>>(
+        endpointPath,
+        data: {
+          'operationName': 'StrassePlan',
+          'query': planQuery,
+          'variables': {
+            'origin': {
+              'location': {
+                'coordinate': {'latitude': from.lat, 'longitude': from.lon},
+              },
+              'label': 'Départ',
+            },
+            'destination': {
+              'location': {
+                'coordinate': {'latitude': to.lat, 'longitude': to.lon},
+              },
+              'label': 'Destination',
+            },
+            'dateTime': {'earliestDeparture': time.toIso8601String()},
+            'first': 4,
+          },
         },
+        options: Options(contentType: Headers.jsonContentType),
       );
-      final data = r.data ?? const {};
-      if (data['error'] != null) {
-        final msg = (data['error'] as Map?)?['msg']?.toString();
-        throw Failure(FailureKind.client, msg ?? 'Aucun trajet en transports en commun trouvé.');
+
+      final data = response.data ?? const <String, dynamic>{};
+      final errors = data['errors'];
+      if (errors is List && errors.isNotEmpty) {
+        final messages = errors
+            .whereType<Map>()
+            .map((item) => item['message']?.toString() ?? '')
+            .where((message) => message.isNotEmpty)
+            .take(2)
+            .join(' ');
+        throw Failure(
+          FailureKind.server,
+          messages.isEmpty ? 'Le serveur OpenTripPlanner a refusé la requête GraphQL.' : messages,
+          code: 'otp_graphql_error',
+        );
       }
-      return parse(data);
-    } on DioException catch (e) {
-      throw Failure.fromDio(e);
+
+      final itineraries = parse(data);
+      if (itineraries.isNotEmpty) return itineraries;
+
+      final connection = (data['data'] as Map?)?['planConnection'];
+      final routingErrors = connection is Map ? connection['routingErrors'] : null;
+      if (routingErrors is List && routingErrors.isNotEmpty) {
+        final messages = routingErrors
+            .whereType<Map>()
+            .map((item) => item['description']?.toString() ?? '')
+            .where((message) => message.isNotEmpty)
+            .take(2)
+            .join(' ');
+        if (messages.isNotEmpty) {
+          throw Failure(FailureKind.client, messages, code: 'otp_no_route');
+        }
+      }
+      return const [];
+    } on DioException catch (error) {
+      throw Failure.fromDio(error);
     }
   }
 
   static DateTime? _time(Object? value) {
     if (value is num) return DateTime.fromMillisecondsSinceEpoch(value.toInt());
-    if (value is String) return DateTime.tryParse(value);
+    if (value is String) {
+      final epoch = int.tryParse(value);
+      return epoch == null ? DateTime.tryParse(value) : DateTime.fromMillisecondsSinceEpoch(epoch);
+    }
     return null;
   }
 
-  static TransitCall? _parseCall(Object? value) {
+  static ({DateTime? actual, DateTime? scheduled, bool realTime}) _legTime(Object? value) {
+    if (value is! Map) return (actual: null, scheduled: null, realTime: false);
+    final scheduled = _time(value['scheduledTime']);
+    final estimated = value['estimated'];
+    final actual = estimated is Map ? _time(estimated['time']) : null;
+    return (actual: actual ?? scheduled, scheduled: scheduled, realTime: actual != null);
+  }
+
+  static TransitCall? _parseLegacyCall(Object? value) {
     if (value is! Map) return null;
     final stop = Map<String, dynamic>.from(value);
     final lat = stop['lat'], lon = stop['lon'];
@@ -97,8 +243,143 @@ class OtpTransitRouter implements TransitRouter {
     );
   }
 
-  /// Parse the legacy OTP trip-plan response.
-  static List<TransitItinerary> parse(Map<String, dynamic> json) {
+  static TransitCall? _parseGraphQlCall(Object? value) {
+    if (value is! Map) return null;
+    final call = Map<String, dynamic>.from(value);
+    final location = call['stopLocation'];
+    if (location is! Map) return null;
+    final stop = Map<String, dynamic>.from(location);
+    final lat = stop['lat'], lon = stop['lon'];
+    if (lat is! num || lon is! num) return null;
+
+    final schedule = call['schedule'];
+    final scheduleTime = schedule is Map ? schedule['time'] : null;
+    DateTime? scheduledArrival, scheduledDeparture;
+    if (scheduleTime is Map) {
+      scheduledArrival = _time(scheduleTime['arrival'] ?? scheduleTime['start']);
+      scheduledDeparture = _time(scheduleTime['departure'] ?? scheduleTime['end']);
+    }
+
+    final realTime = call['realTime'];
+    final arrivalEstimate = realTime is Map ? realTime['arrival'] : null;
+    final departureEstimate = realTime is Map ? realTime['departure'] : null;
+    final actualArrival = arrivalEstimate is Map ? _time(arrivalEstimate['time']) : null;
+    final actualDeparture = departureEstimate is Map ? _time(departureEstimate['time']) : null;
+
+    return TransitCall(
+      name: (stop['name'] as String?) ?? '',
+      point: GeoPoint(lat.toDouble(), lon.toDouble()),
+      stopId: stop['gtfsId']?.toString(),
+      arrival: actualArrival ?? scheduledArrival,
+      departure: actualDeparture ?? scheduledDeparture,
+      scheduledArrival: scheduledArrival,
+      scheduledDeparture: scheduledDeparture,
+      track: stop['platformCode']?.toString(),
+      cancelled: realTime is Map && realTime['canceled'] == true,
+    );
+  }
+
+  static TransitLeg? _parseGraphQlLeg(Object? raw) {
+    if (raw is! Map) return null;
+    try {
+      final leg = Map<String, dynamic>.from(raw);
+      final from = leg['from'] is Map ? Map<String, dynamic>.from(leg['from'] as Map) : null;
+      final to = leg['to'] is Map ? Map<String, dynamic>.from(leg['to'] as Map) : null;
+      if (from == null || to == null) return null;
+
+      final fromLat = from['lat'], fromLon = from['lon'];
+      final toLat = to['lat'], toLon = to['lon'];
+      if (fromLat is! num || fromLon is! num || toLat is! num || toLon is! num) return null;
+
+      final start = _legTime(leg['start']);
+      final end = _legTime(leg['end']);
+      if (start.actual == null || end.actual == null) return null;
+
+      final route = leg['route'] is Map ? Map<String, dynamic>.from(leg['route'] as Map) : null;
+      final agency = route?['agency'];
+      final fromStop = from['stop'];
+      final toStop = to['stop'];
+      final geometry = leg['legGeometry'] is Map ? (leg['legGeometry'] as Map)['points'] : null;
+
+      final allCalls = <TransitCall>[];
+      for (final rawCall in (leg['stopCalls'] as List?) ?? const []) {
+        final call = _parseGraphQlCall(rawCall);
+        if (call != null) allCalls.add(call);
+      }
+
+      final middleCalls = allCalls.length > 2
+          ? allCalls.sublist(1, allCalls.length - 1)
+          : const <TransitCall>[];
+
+      return TransitLeg(
+        mode: (leg['mode'] as String?) ?? 'WALK',
+        from: GeoPoint(fromLat.toDouble(), fromLon.toDouble()),
+        to: GeoPoint(toLat.toDouble(), toLon.toDouble()),
+        fromName: (from['name'] as String?) ?? '',
+        toName: (to['name'] as String?) ?? '',
+        start: start.actual!,
+        end: end.actual!,
+        distanceM: (leg['distance'] as num?)?.toDouble() ?? 0,
+        shape: geometry is String ? decodePolyline(geometry, precision: 5) : const [],
+        routeName: route?['shortName']?.toString() ?? route?['longName']?.toString(),
+        headsign: leg['headsign'] as String?,
+        agency: agency is Map ? agency['name']?.toString() : null,
+        routeColor: route?['color']?.toString(),
+        routeTextColor: route?['textColor']?.toString(),
+        realTime: start.realTime || end.realTime || allCalls.any((call) =>
+            call.arrival != call.scheduledArrival || call.departure != call.scheduledDeparture),
+        tripId: leg['tripOnServiceDate'] is Map
+            ? (leg['tripOnServiceDate'] as Map)['gtfsId']?.toString()
+            : null,
+        fromStopId: fromStop is Map ? fromStop['gtfsId']?.toString() : null,
+        toStopId: toStop is Map ? toStop['gtfsId']?.toString() : null,
+        fromTrack: fromStop is Map ? fromStop['platformCode']?.toString() : null,
+        toTrack: toStop is Map ? toStop['platformCode']?.toString() : null,
+        intermediateStops: middleCalls,
+        scheduledStart: start.scheduled,
+        scheduledEnd: end.scheduled,
+        cancelled: allCalls.any((call) => call.cancelled),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static List<TransitItinerary> _parseGraphQl(Map<String, dynamic> json) {
+    final data = json['data'];
+    final connection = data is Map ? data['planConnection'] : null;
+    if (connection is! Map) return const [];
+    final edges = connection['edges'];
+    final out = <TransitItinerary>[];
+
+    for (final rawEdge in (edges as List?) ?? const []) {
+      if (rawEdge is! Map) continue;
+      final rawNode = rawEdge['node'];
+      if (rawNode is! Map) continue;
+      final node = Map<String, dynamic>.from(rawNode);
+      final legs = <TransitLeg>[];
+      for (final rawLeg in (node['legs'] as List?) ?? const []) {
+        final leg = _parseGraphQlLeg(rawLeg);
+        if (leg != null) legs.add(leg);
+      }
+      if (legs.isEmpty) continue;
+
+      final start = _time(node['start']) ?? legs.first.start;
+      final end = _time(node['end']) ?? legs.last.end;
+      final duration = (node['duration'] as num?)?.toDouble();
+      final walkDistance = (node['walkDistance'] as num?)?.toDouble();
+      out.add(TransitItinerary(
+        start: start,
+        end: duration == null ? end : start.add(Duration(seconds: duration.round())),
+        legs: legs,
+        transfers: (node['numberOfTransfers'] as num?)?.toInt() ?? 0,
+        walkDistanceM: walkDistance ?? legs.where((leg) => leg.isWalk).fold(0.0, (total, leg) => total + leg.distanceM),
+      ));
+    }
+    return out;
+  }
+
+  static List<TransitItinerary> _parseLegacy(Map<String, dynamic> json) {
     final rawPlan = json['plan'];
     final itineraries = rawPlan is Map ? rawPlan['itineraries'] : null;
     final out = <TransitItinerary>[];
@@ -125,7 +406,7 @@ class OtpTransitRouter implements TransitRouter {
               (route is String ? route : (route is Map ? route['shortName']?.toString() : null));
           final intermediateStops = <TransitCall>[];
           for (final rawStop in (leg['intermediateStops'] as List?) ?? const []) {
-            final stop = _parseCall(rawStop);
+            final stop = _parseLegacyCall(rawStop);
             if (stop != null) intermediateStops.add(stop);
           }
           legs.add(TransitLeg(
@@ -171,5 +452,10 @@ class OtpTransitRouter implements TransitRouter {
       ));
     }
     return out;
+  }
+
+  static List<TransitItinerary> parse(Map<String, dynamic> json) {
+    if (json.containsKey('data')) return _parseGraphQl(json);
+    return _parseLegacy(json);
   }
 }
