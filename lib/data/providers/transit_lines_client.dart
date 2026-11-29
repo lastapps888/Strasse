@@ -75,8 +75,8 @@ class TransitLinesClient {
     final box = '${b.south.toStringAsFixed(5)},${b.west.toStringAsFixed(5)},${b.north.toStringAsFixed(5)},${b.east.toStringAsFixed(5)}';
     const filters = [
       'nwr["highway"="bus_stop"]["name"]',
-      'nwr["public_transport"~"^(platform|stop_position)$"]["name"]',
-      'nwr["railway"~"^(station|halt|platform|tram_stop|subway_entrance)$"]["name"]',
+      'nwr["public_transport"~"^(platform|stop_position)\$"]["name"]',
+      'nwr["railway"~"^(station|halt|platform|tram_stop|subway_entrance)\$"]["name"]',
     ];
     return '[out:json][timeout:20];(${filters.map((filter) => '$filter($box);').join()});out center tags $limit;';
   }
