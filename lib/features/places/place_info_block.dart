@@ -183,7 +183,7 @@ class PlaceInfoBlock extends ConsumerWidget {
                   const SizedBox(width: 5),
                   Text(tripadvisor.rating!.toStringAsFixed(1), style: const TextStyle(fontWeight: FontWeight.w800)),
                   const SizedBox(width: 6),
-                  Text('· \${tripadvisor.reviewCount} avis', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+                  Text('· ${tripadvisor.reviewCount} avis', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
                 ],
               ),
             ),
@@ -216,7 +216,7 @@ class PlaceInfoBlock extends ConsumerWidget {
                         [
                           if (review.author != null) review.author!,
                           if (review.publishedDate != null) review.publishedDate!,
-                          if (review.travelDate != null) 'Séjour : \${review.travelDate}',
+                          if (review.travelDate != null) 'Séjour : ${review.travelDate}',
                         ].join(' · '),
                         style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                       ),
@@ -227,7 +227,7 @@ class PlaceInfoBlock extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 6, left: 10),
                       child: Text(
-                        'Réponse de l’établissement : \${review.ownerResponse}',
+                        'Réponse de l’établissement : ${review.ownerResponse}',
                         style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                       ),
                     ),
