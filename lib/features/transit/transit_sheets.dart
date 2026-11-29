@@ -18,7 +18,7 @@ class StopSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              transitModeIcon(stop.modes.isEmpty ? 'bus' : stop.modes.first),
+              transitModeIcon(stop.modes.isEmpty ? '' : stop.modes.first),
               color: context.cs.primary,
               size: 28,
             ),
