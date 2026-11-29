@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:strasse/data/providers/otp_client.dart';
 import 'package:strasse/data/providers/transit_lines_client.dart';
 import 'package:strasse/domain/domain.dart';
+import 'package:strasse/core/core.dart';
 
 void main() {
   group('OpenStreetMap transit data', () {
