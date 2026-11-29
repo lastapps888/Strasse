@@ -13,7 +13,6 @@ enum ServiceCategory {
   hotels('hotels', 'Hôtels', 'Découverte des hébergements.'),
   restaurants('restaurants', 'Restaurants', 'Découverte des restaurants.'),
   booking('booking', 'Réservations', 'Accès à la réservation dans l\'application.'),
-  googlePlacesReviews('googlePlacesReviews', 'Notes et avis des lieux', 'Notes et avis publics Google Maps pour les lieux qui correspondent.'),
   traffic('traffic', 'Trafic', 'Incidents et perturbations routières.'),
   reports('reports', 'Signalements', 'Signalements communautaires partagés.'),
   feedback('feedback', 'Retours (feedback)', 'Envoi de vos commentaires à l\'équipe du projet.'),
