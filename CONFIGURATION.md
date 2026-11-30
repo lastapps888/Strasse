@@ -56,10 +56,6 @@ Create Google OAuth clients for the Web/server application and the iOS bundle id
 
 Register a Mapillary application and supply its **client access token** through `STRASSE_MAPILLARY_ACCESS_TOKEN` at build time. This is a public client token used by the embedded WebView; do not put a user password or a private server credential in the mobile app. The viewer searches for a nearby image and provides sequence navigation. Without a token, Strasse searches KartaView automatically through the Strasse Worker. KartaView does not require an API key for public imagery; images are licensed CC BY-SA 4.0 and are attributed in the viewer. Coverage depends on community contributions and is not uniform.
 
-### Tripadvisor reviews
-
-Tripadvisor reviews are requested through the Strasse Cloudflare Worker. The Terra API key must be stored as the Worker secret `TRIPADVISOR_API_KEY`; it must never be embedded in the mobile app or a build variable. The Terra account must have API access to Nearby Locations and Location Reviews, and the places must be included in the account allowlist. A location outside that allowlist may return no result even when Tripadvisor has a public page. French-language reviews may also be absent when they are not in the review pool included in the selected Terra package.
-
 ### Public transport
 
 `STRASSE_OTP_URL` must point to the base URL of an OpenTripPlanner 2 server built with a valid GTFS feed and OpenStreetMap street data. Strasse sends requests to its GraphQL GTFS endpoint at `/otp/gtfs/v1` using `planConnection`. An old REST `/otp/routers/default/plan` endpoint is attempted only when the GraphQL endpoint is missing and the legacy API is still enabled. There is no universal public OpenTripPlanner server. French open GTFS and GTFS-Realtime feeds are indexed on [transport.data.gouv.fr](https://transport.data.gouv.fr/). Real-time information is available only when the operator publishes it. The map's public transport lines and stops are read directly from OpenStreetMap.
