@@ -45,6 +45,49 @@ void main() {
       expect(place.category, 'restaurant');
     });
 
+
+    test('opens a named park polygon at the tapped coordinate', () {
+      const tapped = GeoPoint(45.7642, 4.8359);
+      final place = StrasseMapController.placeFromRenderedFeature({
+        'id': 987,
+        'sourceLayer': 'landuse',
+        'properties': {
+          'name': 'Parc de la Tête d’Or',
+          'class': 'leisure',
+          'subclass': 'park',
+        },
+        'geometry': {
+          'type': 'Polygon',
+          'coordinates': [],
+        },
+      }, tappedPoint: tapped);
+
+      expect(place, isNotNull);
+      expect(place!.name, 'Parc de la Tête d’Or');
+      expect(place.category, 'park');
+      expect(place.point, tapped);
+    });
+
+    test('does not open unnamed areas or generic forest landcover', () {
+      const tapped = GeoPoint(45.7642, 4.8359);
+      final unnamed = StrasseMapController.placeFromRenderedFeature({
+        'sourceLayer': 'landuse',
+        'properties': {
+          'class': 'leisure',
+          'subclass': 'park',
+        },
+        'geometry': {'type': 'Polygon', 'coordinates': []},
+      }, tappedPoint: tapped);
+      final woodland = StrasseMapController.placeFromRenderedFeature({
+        'sourceLayer': 'landcover',
+        'properties': {'class': 'wood', 'subclass': 'wood'},
+        'geometry': {'type': 'Polygon', 'coordinates': []},
+      }, tappedPoint: tapped);
+
+      expect(unnamed, isNull);
+      expect(woodland, isNull);
+    });
+
     test('does not turn a road into a place sheet', () {
       final place = StrasseMapController.placeFromRenderedFeature({
         'sourceLayer': 'transportation',
