@@ -44,21 +44,11 @@ Le Worker conserve Resend comme solution de secours. Pour l'utiliser, vérifiez 
 npx wrangler secret put RESEND_API_KEY
 ```
 
-## 3. Configurer Tripadvisor Terra (facultatif)
-
-Pour activer les notes et les avis Tripadvisor dans les fiches de lieux, le compte Terra doit autoriser les endpoints Nearby Locations et Location Reviews et inclure les établissements recherchés dans son allowlist. Ajoutez la clé uniquement au Worker :
-
-```bash
-npx wrangler secret put TRIPADVISOR_API_KEY
-```
-
-La clé n'est pas utilisée dans l'application Flutter. Terra limite les lieux et les quotas selon le forfait ; une fiche publique Tripadvisor peut donc ne pas être renvoyée si le lieu n'est pas autorisé pour le compte. L'absence de clé laisse la fonction désactivée sans bloquer la navigation.
-
-## 4. KartaView
+## 3. KartaView
 
 La route de visualisation publique KartaView est intégrée au Worker et ne demande aucune clé API. Elle relaie uniquement les recherches géographiques et les photos d'une séquence, avec une limite de fréquence par adresse IP. L'application utilise KartaView automatiquement lorsque le jeton Mapillary n'est pas renseigné ou qu'aucune image Mapillary n'est disponible.
 
-## 5. Déployer et vérifier
+## 4. Déployer et vérifier
 
 ```bash
 npm run deploy
@@ -67,7 +57,7 @@ curl https://strasse-server.lastapps888.workers.dev/v1/health
 
 La réponse attendue de la route de santé est `{"ok":true}`. Faites ensuite un envoi réel depuis Strasse : l'interface ne confirme l'envoi que si Cloudflare Email Service ou Resend accepte le message. Un Worker sans fournisseur d'e-mail configuré renvoie volontairement une erreur explicite et ne prétend pas que le mail est parti.
 
-## 6. Configurer les builds Strasse
+## 5. Configurer les builds Strasse
 
 L'URL du Worker est déjà définie par défaut dans `AppConfig.strasseServerUrl`. Si vous déployez sur une autre adresse, fournissez `STRASSE_API_URL` dans l'environnement du build.
 
