@@ -41,7 +41,7 @@ const List<(String, IconData, List<ServiceCategory>)> _sections = [
   ('Lieux et réservations', Icons.hotel_outlined, [ServiceCategory.tourism, ServiceCategory.hotels, ServiceCategory.restaurants, ServiceCategory.booking]),
   ('Trafic, compte et synchronisation', Icons.cloud_sync_outlined, [ServiceCategory.traffic, ServiceCategory.reports, ServiceCategory.account]),
   ('Retours', Icons.feedback_outlined, [ServiceCategory.feedback]),
-  ('Musique', Icons.library_music_outlined, [ServiceCategory.spotify, ServiceCategory.appleMusic, ServiceCategory.deezer, ServiceCategory.tidal, ServiceCategory.localMusic]),
+  ('Musique', Icons.library_music_outlined, [ServiceCategory.spotify, ServiceCategory.appleMusic, ServiceCategory.deezer, ServiceCategory.localMusic]),
 ];
 
 class _ServicesPageState extends ConsumerState<ServicesPage> {
