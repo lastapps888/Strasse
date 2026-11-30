@@ -20,6 +20,3 @@ remote = true
 #   npx wrangler secret put FEEDBACK_FROM
 # FEEDBACK_FROM doit utiliser un domaine expéditeur activé dans Cloudflare Email Service.
 # Resend reste facultatif : npx wrangler secret put RESEND_API_KEY
-# Clé facultative pour les avis Tripadvisor Terra :
-#   npx wrangler secret put TRIPADVISOR_API_KEY
-# Ne jamais placer cette clé dans l'application mobile ou dans ce fichier.
