@@ -9,7 +9,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 /// Adresse à ouvrir pour réserver, selon le fournisseur choisi dans Réglages > Services > Réservations.
 /// Retourne null quand rien d'exploitable n'existe (on ne fabrique jamais de lien de réservation direct).
 String? bookingUrlFor(Poi poi, String adapter) {
-  final location = poi.place.address?.split(',').last.trim();
+  final location = poi.place.address?.trim();
   final name = [poi.place.name, if (location != null && location.isNotEmpty) location]
       .join(' ');
   final restaurantQuery = Uri.encodeQueryComponent('restaurant $name réservation table');
