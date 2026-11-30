@@ -45,6 +45,57 @@ function safeEqual(a, b) {
   return r === 0;
 }
 const isHex64 = (s) => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
+function base64UrlUtf8(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+}
+
+function kartaviewImageUrl(photo) {
+  if (!photo || typeof photo !== 'object') return null;
+  const candidates = [
+    photo.imageProcUrl,
+    photo.imageUrl,
+    photo.fileurlProc,
+    photo.fileurlLTh,
+    photo.fileurlTh,
+    photo.fileurl,
+    photo.fileUrl,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || !candidate.startsWith('https://')) continue;
+    if (candidate.startsWith('https://cdn.kartaview.org/')) return candidate;
+    let url;
+    try {
+      url = new URL(candidate.replace('[[sizeprefix]]', 'lth'));
+    } catch {
+      continue;
+    }
+    if (!/^storage\\d+\\.(?:openstreetcam\\.org|kartaview\\.org)$/.test(url.hostname)) {
+      return url.toString();
+    }
+    return 'https://cdn.kartaview.org/pr:sharp/' + base64UrlUtf8(url.toString());
+  }
+  return null;
+}
+
+function normalizeKartaViewPayload(payload) {
+  const data = payload?.result?.data;
+  if (!Array.isArray(data)) return payload;
+  return {
+    ...payload,
+    result: {
+      ...payload.result,
+      data: data.map((photo) => {
+        if (!photo || typeof photo !== 'object') return photo;
+        const imageProcUrl = kartaviewImageUrl(photo);
+        return imageProcUrl ? { ...photo, imageProcUrl } : photo;
+      }),
+    },
+  };
+}
+
 const isB64 = (s, max = 4096) => typeof s === 'string' && s.length > 0 && s.length <= max && /^[A-Za-z0-9_\-+/=]+$/.test(s);
 
 async function limit(env, key, max, windowMs) {
@@ -248,7 +299,7 @@ const routes = {
       if (!upstream.ok || payload?.status?.apiCode !== 600) {
         return fail(502, 'KartaView n’a pas fourni les images proches de ce point.', 'kartaview_upstream_error');
       }
-      return reply(payload);
+      return reply(normalizeKartaViewPayload(payload));
     } catch (_) {
       return fail(502, 'Le service KartaView est momentanément injoignable.', 'kartaview_unreachable');
     }
