@@ -18,7 +18,6 @@ class AppConfig {
     this.supabaseAnonKey = '',
     this.openTripMapKey = '',
     this.spotifyClientId = '',
-    this.tidalClientId = '',
     this.mapillaryAccessToken = '',
     this.contact = '',
   });
@@ -41,7 +40,6 @@ class AppConfig {
     supabaseAnonKey: String.fromEnvironment('STRASSE_SUPABASE_ANON_KEY', defaultValue: defaultSupabasePublishableKey),
     openTripMapKey: String.fromEnvironment('STRASSE_OPENTRIPMAP_KEY'),
     spotifyClientId: String.fromEnvironment('STRASSE_SPOTIFY_CLIENT_ID'),
-    tidalClientId: String.fromEnvironment('STRASSE_TIDAL_CLIENT_ID'),
     mapillaryAccessToken: String.fromEnvironment('STRASSE_MAPILLARY_ACCESS_TOKEN'),
     contact: String.fromEnvironment('STRASSE_CONTACT'),
   );
@@ -66,7 +64,6 @@ class AppConfig {
   /// Clé gratuite OpenTripMap, identifiant client Spotify (PKCE, public).
   final String openTripMapKey;
   final String spotifyClientId;
-  final String tidalClientId;
 
   /// Jeton d'accès client MapillaryJS (public, aucune clé secrète côté application).
   final String mapillaryAccessToken;
