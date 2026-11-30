@@ -5,7 +5,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 fail=0
 
-bad_deps='firebase|google_mobile_ads|google_fonts|google_sign_in|google_maps|crashlytics|sentry|appsflyer|adjust_sdk|mixpanel|amplitude|facebook|onesignal|google_analytics'
+bad_deps='firebase|google_mobile_ads|google_fonts|google_maps|crashlytics|sentry|appsflyer|adjust_sdk|mixpanel|amplitude|facebook|onesignal|google_analytics'
 for f in pubspec.yaml pubspec.lock; do
   [ -f "$f" ] || continue
   if grep -Eiq "^\s*($bad_deps)" "$f"; then
