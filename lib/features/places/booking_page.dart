@@ -9,15 +9,33 @@ import 'package:webview_flutter/webview_flutter.dart';
 /// Adresse à ouvrir pour réserver, selon le fournisseur choisi dans Réglages > Services > Réservations.
 /// Retourne null quand rien d'exploitable n'existe (on ne fabrique jamais de lien de réservation direct).
 String? bookingUrlFor(Poi poi, String adapter) {
-  final name = Uri.encodeQueryComponent([poi.place.name, if (poi.place.address != null) poi.place.address!.split(',').last.trim()].join(' '));
+  final location = poi.place.address?.split(',').last.trim();
+  final name = [poi.place.name, if (location != null && location.isNotEmpty) location]
+      .join(' ');
+  final restaurantQuery = Uri.encodeQueryComponent('restaurant $name réservation table');
+  final hotelQuery = Uri.encodeQueryComponent('hôtel $name réservation disponibilités');
+
   switch (adapter) {
     case 'link-booking':
-      return poi.kind == PoiKind.hotel ? 'https://www.booking.com/searchresults.html?ss=$name' : poi.bookingTarget;
+      if (poi.kind == PoiKind.hotel) {
+        return 'https://www.booking.com/searchresults.html?ss=$hotelQuery';
+      }
+      return poi.bookingTarget ??
+          'https://www.google.com/search?q=$restaurantQuery';
     case 'link-thefork':
-      // Adresse de recherche non vérifiée : TheFork n'a pas d'API publique.
-      return poi.kind == PoiKind.restaurant ? 'https://www.thefork.fr/search?q=$name' : poi.bookingTarget;
+      return poi.bookingTarget ??
+          'https://www.google.com/search?q=$restaurantQuery+site%3Athefork.fr';
+    case 'link-search':
+      if (poi.bookingTarget != null) return poi.bookingTarget;
+      return poi.kind == PoiKind.hotel
+          ? 'https://www.booking.com/searchresults.html?ss=$hotelQuery'
+          : 'https://www.google.com/search?q=$restaurantQuery';
+    case 'link-official':
     default:
-      return poi.bookingTarget;
+      return poi.bookingTarget ??
+          (poi.kind == PoiKind.hotel
+              ? 'https://www.booking.com/searchresults.html?ss=$hotelQuery'
+              : 'https://www.google.com/search?q=$restaurantQuery');
   }
 }
 
@@ -36,6 +54,7 @@ class _BookingPageState extends State<BookingPage> {
   late final WebViewController _controller;
   int _progress = 0;
   String? _blocked;
+  String? _loadError;
 
   @override
   void initState() {
@@ -44,7 +63,20 @@ class _BookingPageState extends State<BookingPage> {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
-        onProgress: (p) => setState(() => _progress = p),
+        onPageStarted: (_) {
+          if (mounted) setState(() { _progress = 0; _loadError = null; });
+        },
+        onProgress: (p) {
+          if (mounted) setState(() => _progress = p);
+        },
+        onPageFinished: (_) {
+          if (mounted) setState(() => _progress = 100);
+        },
+        onWebResourceError: (error) {
+          if (error.isForMainFrame == true && mounted) {
+            setState(() => _loadError = error.description);
+          }
+        },
         onNavigationRequest: (req) {
           if (!req.url.startsWith('https://')) {
             setState(() => _blocked = 'Lien non sécurisé bloqué : ${req.url}');
@@ -78,7 +110,29 @@ class _BookingPageState extends State<BookingPage> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Text(_blocked ?? 'Site externe : Strasse ne vérifie ni la disponibilité ni le prix. La réservation est confirmée par le site.', style: context.tt.bodySmall),
           ),
-          Expanded(child: WebViewWidget(controller: _controller)),
+          if (_loadError != null)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Le site ne peut pas être affiché dans le navigateur intégré.'),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: () => launchUrl(Uri.parse(widget.url), mode: LaunchMode.externalApplication),
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: const Text('Ouvrir dans le navigateur'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _controller.loadRequest(Uri.parse(widget.url)),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Réessayer'),
+                  ),
+                ],
+              ),
+            )
+          else
+            Expanded(child: WebViewWidget(controller: _controller)),
         ],
       ),
     );

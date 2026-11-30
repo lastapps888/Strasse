@@ -14,6 +14,7 @@ No private keys should be included within the application (as a mobile app is co
 | `STRASSE_OTP_URL` | Your OpenTripPlanner instance | no (the transit map still shows OpenStreetMap lines and stops) |
 | `STRASSE_OVERPASS_URL` | Custom Overpass API endpoint (`…/api/interpreter`) | no (public instances are selected by default) |
 | `STRASSE_SPOTIFY_CLIENT_ID` | Public Spotify PKCE Client ID (build-time value; can also be entered in Settings) | no (Spotify remains unavailable until an ID is supplied) |
+| `STRASSE_TIDAL_CLIENT_ID` | Public TIDAL OAuth client ID (build-time value; can also be entered in Settings) | no (TIDAL remains unavailable until an ID is supplied) |
 | `STRASSE_API_URL` | Strasse backend (accounts, synchronization, reports, traffic) | no |
 
 What you need to host or select:
@@ -28,15 +29,12 @@ What you need to host or select:
 The Spotify Client ID is public application configuration and must be supplied by the Strasse publisher at build time through `STRASSE_SPOTIFY_CLIENT_ID`; end users must not be asked to create a developer app or enter this value. Without it, Spotify stays disabled. Development-mode apps are limited to 5 allowlisted Spotify accounts and the app owner must have Premium. Public extended quota is subject to Spotify approval; for new applications Spotify only accepts organizations that meet its eligibility requirements. A Client ID alone does not grant public access.
 
 
-## Integrated music and reviews
+## Music services and street imagery
 
 These optional services use public client identifiers or API keys. They are never private secrets, but should still be restricted in their provider dashboards.
 
 | Variable | Used for | Required |
 |---|---|---|
-| `STRASSE_YOUTUBE_IOS_CLIENT_ID` | Google OAuth client ID for the iOS app | iOS YouTube Music |
-| `STRASSE_YOUTUBE_SERVER_CLIENT_ID` | Google OAuth Web/server client ID | YouTube Music |
-| `STRASSE_YOUTUBE_REVERSED_CLIENT_ID` | Reversed iOS OAuth client ID, used by `tool/patch_platforms.py` to register the callback URL scheme | iOS YouTube Music |
 | `STRASSE_MAPILLARY_ACCESS_TOKEN` | MapillaryJS street-level imagery (public client access token) | no; KartaView is used automatically when no token is supplied |
 | `STRASSE_OPENTRIPMAP_KEY` | OpenTripMap tourism information | Optional tourism enrichment |
 
@@ -48,9 +46,9 @@ Register the exact redirect URI `strasse://spotify-callback` in the Spotify deve
 
 Apple Music uses the native MusicKit bridge on iOS; it is not available on Android. Register an explicit App ID that exactly matches the iOS bundle identifier and enable the **MusicKit** App Service for that App ID in the Apple Developer account. The application already includes `NSAppleMusicUsageDescription` and requests the user's permission at runtime. Personal library browsing requires iOS 16 or newer in this implementation; catalog playback requires a subscription that permits playback. The unsigned CI build only checks compilation: distribution still needs a correctly configured App ID, provisioning and signing.
 
-### YouTube Music
+### TIDAL
 
-Create Google OAuth clients for the Web/server application and the iOS bundle identifier. For iOS, also set `STRASSE_YOUTUBE_REVERSED_CLIENT_ID` in the build environment so the native URL scheme is added before compilation. Enable the YouTube Data API v3 and configure the OAuth consent screen. The integration reads account playlists and searches videos; playback opens YouTube Music externally rather than streaming audio inside Strasse.
+Register a TIDAL developer application and configure the redirect URI `strasse://tidal-callback`. Set `STRASSE_TIDAL_CLIENT_ID` in the build environment or enter the public Client ID in **Settings → Services → TIDAL → Credentials**. Strasse uses the official TIDAL OAuth 2.1 authorization-code flow with PKCE; no client secret is embedded in the mobile application. It can search the catalogue and read playlists only when the TIDAL app has the required access tier and the user grants `search.read` and `playlists.read`. TIDAL may require production approval before a public release can use user-library scopes. Selecting a track or playlist opens the TIDAL application or its official web player: playback audio and playback controls are not provided inside Strasse.
 
 ### MapillaryJS
 

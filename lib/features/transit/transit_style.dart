@@ -13,6 +13,7 @@ Color transitModeColor(String mode) {
     case 'trolleybus':
       return const Color(0xFF1565C0);
     case 'coach':
+    case 'share_taxi':
       return const Color(0xFF6A1B9A);
     case 'tram':
     case 'light_rail':
@@ -42,6 +43,7 @@ IconData transitModeIcon(String mode) {
     case 'bus':
     case 'trolleybus':
     case 'coach':
+    case 'share_taxi':
       return Icons.directions_bus_rounded;
     case 'tram':
     case 'light_rail':
@@ -92,8 +94,8 @@ class TransitOverlay {
 
   /// Arrêts visibles uniquement en zone resserrée (≈ zoom 15) pour ne pas noyer la carte.
   static const double maxStopSpan = 0.04;
-  static const int maxPolylines = 300;
-  static const int maxStops = 160;
+  static const int maxPolylines = 600;
+  static const int maxStops = 240;
 
   static Future<TransitOverlayData> load(TransitData data, GeoBounds b, {CancelToken? cancel}) async {
     final span = b.latSpan > b.lonSpan ? b.latSpan : b.lonSpan;
@@ -140,6 +142,8 @@ class TransitOverlay {
         return 1;
       case 'ferry':
       case 'monorail':
+      case 'coach':
+      case 'share_taxi':
         return 2;
       default:
         return 3;

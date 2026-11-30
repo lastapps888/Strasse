@@ -23,6 +23,68 @@ void main() {
     });
   });
 
+
+  AppRelease release(String version, {bool prerelease = false}) {
+    return UpdateService.parseRelease({
+      'tag_name': version,
+      'prerelease': prerelease,
+      'draft': false,
+      'html_url': 'https://github.com/lastapps888/Strasse/releases/tag/$version',
+      'assets': const [],
+    })!;
+  }
+
+  group('update availability', () {
+    test('a stable release updates an older beta of the same version', () {
+      expect(isNewerVersion('1.0.0', '1.0.0-beta.5'), isTrue);
+      final latest = UpdateService.latestCompatibleRelease(
+        [release('1.0.0-beta.6', prerelease: true), release('1.0.0')],
+        installedVersion: '1.0.0-beta.5',
+      );
+      expect(latest?.version, '1.0.0');
+    });
+
+    test('the installed stable version is never offered again', () {
+      expect(isNewerVersion('1.0.0', '1.0.0'), isFalse);
+      final latest = UpdateService.latestCompatibleRelease(
+        [release('1.0.0')],
+        installedVersion: '1.0.0',
+      );
+      expect(isNewerVersion(latest!.version, '1.0.0'), isFalse);
+    });
+
+    test('a stable installation ignores newer beta releases', () {
+      final latest = UpdateService.latestCompatibleRelease(
+        [release('1.0.1-beta.1', prerelease: true), release('1.0.0')],
+        installedVersion: '1.0.0',
+      );
+      expect(latest?.version, '1.0.0');
+      expect(isNewerVersion(latest!.version, '1.0.0'), isFalse);
+    });
+
+    test('a higher stable version is offered once, then disappears', () {
+      final latest = UpdateService.latestCompatibleRelease(
+        [release('1.0.1'), release('1.0.0')],
+        installedVersion: '1.0.0',
+      );
+      expect(latest?.version, '1.0.1');
+      expect(isNewerVersion(latest!.version, '1.0.0'), isTrue);
+      expect(isNewerVersion(latest.version, '1.0.1'), isFalse);
+    });
+
+    test('invalid version strings never trigger an update', () {
+      expect(isNewerVersion('1.0.2', 'version inconnue'), isFalse);
+      expect(isNewerVersion('version inconnue', '1.0.1'), isFalse);
+      expect(
+        UpdateService.latestCompatibleRelease(
+          [release('1.0.2')],
+          installedVersion: 'version inconnue',
+        ),
+        isNull,
+      );
+    });
+  });
+
   test('parseRelease conserve les préversions et l’intégrité de l’IPA', () {
     final release = UpdateService.parseRelease({
       'tag_name': 'v1.0.0-beta.6',

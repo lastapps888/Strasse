@@ -7,6 +7,14 @@ void main() {
   group('OpenStreetMap transit data', () {
     const bounds = GeoBounds(south: 45.0, west: 4.0, north: 45.02, east: 4.02);
 
+    test('line query includes bus, trolleybus and coach routes at a useful zoom level', () {
+      expect(TransitLinesClient.maxSpanBus, 0.15);
+      final query = TransitLinesClient.buildQuery(bounds, withBuses: true);
+      expect(query, contains('bus|trolleybus'));
+      expect(query, contains('coach'));
+      expect(query, contains('share_taxi'));
+    });
+
     test('stop query includes bus, platform and railway stops', () {
       final query = TransitLinesClient.buildStopsQuery(bounds);
       expect(query, contains('bus_stop'));

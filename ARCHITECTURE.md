@@ -11,7 +11,7 @@ domain/              entities (locations, routes, favorites, trips, offline data
 data/                clients (Valhalla, Nominatim, OTP, Strasse API), SQLite repositories, Riverpod providers
 features/            one folder per module: map, location, routing, navigation, search, offline_maps,
 offline_routing, traffic, places, favorites, trips, home, settings, privacy, sync,
-notifications, assistant, profile
+notifications, profile
 ```
 
 - **State**: Riverpod 2 (`StateNotifier`). All providers are located in `data/providers/providers.dart`.

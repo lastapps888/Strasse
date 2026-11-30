@@ -26,13 +26,13 @@ class TransitLinesClient {
 
   /// Zone maximale (degrés) pour les lignes lourdes (rail, tram, métro…) puis pour les bus.
   static const double maxSpanHeavy = 0.35;
-  static const double maxSpanBus = 0.07;
+  static const double maxSpanBus = 0.15;
 
   bool get configured => endpoints.isNotEmpty;
 
-  static const _heavy = 'tram|subway|light_rail|train|funicular|monorail|ferry';
+  static const _heavy = 'tram|subway|light_rail|train|funicular|monorail|ferry|coach|share_taxi';
 
-  static String buildQuery(GeoBounds b, {required bool withBuses, int limit = 120}) {
+  static String buildQuery(GeoBounds b, {required bool withBuses, int limit = 240}) {
     final box = '${b.south.toStringAsFixed(5)},${b.west.toStringAsFixed(5)},${b.north.toStringAsFixed(5)},${b.east.toStringAsFixed(5)}';
     final modes = withBuses ? '$_heavy|bus|trolleybus' : _heavy;
     return '[out:json][timeout:30];'

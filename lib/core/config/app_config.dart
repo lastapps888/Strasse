@@ -18,8 +18,7 @@ class AppConfig {
     this.supabaseAnonKey = '',
     this.openTripMapKey = '',
     this.spotifyClientId = '',
-    this.youtubeIosClientId = '',
-    this.youtubeServerClientId = '',
+    this.tidalClientId = '',
     this.mapillaryAccessToken = '',
     this.contact = '',
   });
@@ -42,8 +41,7 @@ class AppConfig {
     supabaseAnonKey: String.fromEnvironment('STRASSE_SUPABASE_ANON_KEY', defaultValue: defaultSupabasePublishableKey),
     openTripMapKey: String.fromEnvironment('STRASSE_OPENTRIPMAP_KEY'),
     spotifyClientId: String.fromEnvironment('STRASSE_SPOTIFY_CLIENT_ID'),
-    youtubeIosClientId: String.fromEnvironment('STRASSE_YOUTUBE_IOS_CLIENT_ID'),
-    youtubeServerClientId: String.fromEnvironment('STRASSE_YOUTUBE_SERVER_CLIENT_ID'),
+    tidalClientId: String.fromEnvironment('STRASSE_TIDAL_CLIENT_ID'),
     mapillaryAccessToken: String.fromEnvironment('STRASSE_MAPILLARY_ACCESS_TOKEN'),
     contact: String.fromEnvironment('STRASSE_CONTACT'),
   );
@@ -68,8 +66,7 @@ class AppConfig {
   /// Clé gratuite OpenTripMap, identifiant client Spotify (PKCE, public).
   final String openTripMapKey;
   final String spotifyClientId;
-  final String youtubeIosClientId;
-  final String youtubeServerClientId;
+  final String tidalClientId;
 
   /// Jeton d'accès client MapillaryJS (public, aucune clé secrète côté application).
   final String mapillaryAccessToken;
@@ -85,7 +82,7 @@ class AppConfig {
   bool get isDev => env == 'dev';
 
   static const String appName = 'Strasse';
-  static const String version = '1.0.1';
+  static const String version = '1.0.2';
   static const String osmAttribution = '© Contributeurs OpenStreetMap';
   static const String osmCopyrightUrl = 'https://www.openstreetmap.org/copyright';
   /// Serveur Strasse hébergé (Cloudflare Worker, voir server/cloudflare). À remplacer par l'adresse de votre déploiement.

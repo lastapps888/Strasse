@@ -110,6 +110,12 @@ int compareVersions(String a, String b) {
   return x.prerelease.length.compareTo(y.prerelease.length);
 }
 
+/// Returns true only when both values are valid SemVer versions and the candidate is newer.
+bool isNewerVersion(String candidate, String installed) {
+  if (_parseVersion(candidate) == null || _parseVersion(installed) == null) return false;
+  return compareVersions(candidate, installed) > 0;
+}
+
 /// Vérification et téléchargement des mises à jour depuis les Releases GitHub (API publique, sans compte ni clé).
 /// Aucune donnée personnelle n'est envoyée : seule la requête HTTP elle-même (adresse IP) atteint GitHub.
 class UpdateService {
@@ -138,17 +144,25 @@ class UpdateService {
       }
       if (releases.isEmpty) return null;
 
-      final installedIsPrerelease = _parseVersion(installedVersion)?.isPrerelease ?? false;
-      final candidates = releases
-          .where((release) => installedIsPrerelease || !release.isPrerelease)
-          .toList();
-      if (candidates.isEmpty) return null;
-      candidates.sort((a, b) => compareVersions(b.version, a.version));
-      return candidates.first;
+      return latestCompatibleRelease(releases, installedVersion: installedVersion);
     } on DioException catch (error) {
       if (error.response?.statusCode == 404) return null;
       throw Failure.fromDio(error);
     }
+  }
+
+  static AppRelease? latestCompatibleRelease(
+    Iterable<AppRelease> releases, {
+    required String installedVersion,
+  }) {
+    final installed = _parseVersion(installedVersion);
+    if (installed == null) return null;
+    final candidates = releases
+        .where((release) => installed.isPrerelease || !release.isPrerelease)
+        .toList();
+    if (candidates.isEmpty) return null;
+    candidates.sort((a, b) => compareVersions(b.version, a.version));
+    return candidates.first;
   }
 
   static AppRelease? parseRelease(Map<String, dynamic>? json) {

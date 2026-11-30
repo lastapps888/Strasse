@@ -44,7 +44,6 @@ Here are a few views of Strasse.
   <img src="docs/screenshots/trip.jpeg" width="24%" alt="Strasse trip planner">
     <img src="docs/screenshots/saved.jpeg" width="24%" alt="Strasse saved trips ans maps">
     <img src="docs/screenshots/music.jpeg" width="24%" alt="Strasse music">
-    <img src="docs/screenshots/assistant.jpeg" width="24%" alt="Strasse assistant">
     <img src="docs/screenshots/settings.jpeg" width="24%" alt="Strasse settings">
 </p>
 
@@ -84,7 +83,6 @@ Other parts of the app include:
 - Vehicle profiles and route preferences.
 - Community road reports.
 - Optional account and synchronization features.
-- A built-in assistant.
 - Audio playback integration.
 - Notifications and navigation settings.
 

@@ -7,6 +7,24 @@ const REPORT_TTL_MS = { accident: 3 * 3600e3, roadwork: 24 * 3600e3, slowdown: 1
 const MAX_BLOB = 64 * 1024; // 64 Ko par élément
 const MAX_ITEMS_PUSH = 500;
 
+const kartaviewRateWindows = new Map();
+function allowKartaViewRequest(ip) {
+  const now = Date.now();
+  const entry = kartaviewRateWindows.get(ip);
+  if (!entry || now - entry.startedAt >= 3600000) {
+    kartaviewRateWindows.set(ip, { startedAt: now, count: 1 });
+  } else {
+    if (entry.count >= 60) return false;
+    entry.count += 1;
+  }
+  if (kartaviewRateWindows.size > 2000) {
+    for (const [key, value] of kartaviewRateWindows) {
+      if (now - value.startedAt >= 3600000) kartaviewRateWindows.delete(key);
+    }
+  }
+  return true;
+}
+
 const enc = new TextEncoder();
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 const fail = (status, message, code) => reply({ error: { message, code: code || String(status) } }, status);
@@ -210,7 +228,7 @@ const routes = {
     }
 
     const ip = request.headers.get('cf-connecting-ip') || 'x';
-    if (!(await limit(env, 'kartaview:' + await sha256Hex(ip), 60, 3600e3))) {
+    if (!allowKartaViewRequest(ip)) {
       return fail(429, 'Trop de recherches KartaView. Réessayez plus tard.', 'rate_limited');
     }
     const upstreamUrl = new URL('https://api.openstreetcam.org/2.0/photo/');
@@ -247,7 +265,7 @@ const routes = {
     }
 
     const ip = request.headers.get('cf-connecting-ip') || 'x';
-    if (!(await limit(env, 'kartaview:' + await sha256Hex(ip), 60, 3600e3))) {
+    if (!allowKartaViewRequest(ip)) {
       return fail(429, 'Trop de requêtes KartaView. Réessayez plus tard.', 'rate_limited');
     }
     const upstreamUrl = new URL('https://api.openstreetcam.org/2.0/photo/');

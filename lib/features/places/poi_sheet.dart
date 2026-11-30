@@ -59,7 +59,7 @@ class PoiSheet extends ConsumerWidget {
                 if (place.website != null)
                   OutlinedButton.icon(onPressed: () => _open(context, place.name, place.website!), icon: const Icon(Icons.public_rounded), label: const Text('Site Internet')),
                 if ((poi.kind == PoiKind.hotel || poi.kind == PoiKind.restaurant) && url != null)
-                  OutlinedButton.icon(onPressed: () => _open(context, place.name, url), icon: const Icon(Icons.event_available_outlined), label: Text(poi.kind == PoiKind.hotel ? 'Réserver / voir les disponibilités' : 'Réserver une table')),
+                  OutlinedButton.icon(onPressed: () => _open(context, place.name, url), icon: const Icon(Icons.event_available_outlined), label: Text(poi.kind == PoiKind.hotel ? 'Voir les disponibilités' : 'Réserver une table')),
               ],
             ),
             if ((poi.kind == PoiKind.hotel || poi.kind == PoiKind.restaurant) && url == null)

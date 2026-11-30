@@ -172,6 +172,8 @@ String transitModeLabel(String mode) {
       return 'Bus';
     case 'COACH':
       return 'Car';
+    case 'SHARE_TAXI':
+      return 'Transport à la demande';
     case 'TRAM':
     case 'LIGHT_RAIL':
       return 'Tram';

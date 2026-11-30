@@ -33,7 +33,6 @@ class PrivacyPage extends ConsumerWidget {
           value: s.statsEnabled && s.historyEnabled,
           onChanged: s.historyEnabled ? (v) => c.update((x) => x.copyWith(statsEnabled: v)) : null,
         ),
-        SwitchRow(title: 'Assistant local', subtitle: 'Fonctionne sur l\'appareil', value: s.assistantEnabled, onChanged: (v) => c.update((x) => x.copyWith(assistantEnabled: v))),
         const SectionTitle('Ce qui est envoyé, et à qui'),
         const _Doc(
           icon: Icons.map_outlined,
@@ -51,14 +50,14 @@ class PrivacyPage extends ConsumerWidget {
           text: 'Rien n\'est envoyé tant que vous n\'appuyez pas sur « Envoyer » dans Réglages > Envoyer un retour. Seul le texte que vous écrivez part, par le serveur d’envoi du projet, vers l’adresse de destination configurée.',
         ),
         const _Doc(
-          icon: Icons.music_note_rounded,
-          title: 'YouTube Music',
-          text: 'La connexion Google utilise une autorisation YouTube en lecture seule pour afficher les playlists et les résultats de recherche. La lecture est ouverte dans l’application YouTube Music ; Strasse ne récupère ni ne télécharge le flux audio.',
-        ),
-        const _Doc(
           icon: Icons.star_outline_rounded,
           title: 'Notes et avis Google Maps',
           text: 'Si Google Places est configuré dans Réglages > Services, le nom du lieu et ses coordonnées approximatives sont envoyés à Google pour rechercher la fiche correspondante et afficher sa note et ses avis. Ce service nécessite une clé API et peut entraîner des frais selon l’usage.',
+        ),
+        const _Doc(
+          icon: Icons.library_music_rounded,
+          title: 'Services musicaux',
+          text: 'Les recherches et bibliothèques consultent uniquement le service musical choisi. Les autorisations de compte sont conservées dans le stockage sécurisé de l’appareil. TIDAL ne fournit à Strasse que les métadonnées et playlists autorisées ; la lecture s’ouvre dans son application.',
         ),
         const _Doc(
           icon: Icons.search_rounded,

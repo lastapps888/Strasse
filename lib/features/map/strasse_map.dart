@@ -493,15 +493,32 @@ class StrasseMapController {
     'place',
   };
 
-  /// Convertit une entité ponctuelle rendue par le style MapLibre en lieu Strasse.
-  /// Le filtrage par couche source ou classe évite d'ouvrir une fiche sur les routes et polygones ordinaires.
-  static Place? placeFromRenderedFeature(Object? feature) {
+  static const Set<String> _renderedPoiAreaClasses = {
+    'park',
+    'garden',
+    'nature_reserve',
+    'national_park',
+    'forest',
+    'wood',
+    'water',
+    'lake',
+    'beach',
+    'wetland',
+    'grass',
+    'village_green',
+    'recreation_ground',
+    'cemetery',
+    'reservoir',
+    'marina',
+  };
+
+  /// Converts a named rendered point or area into a Strasse place.
+  /// Polygon hits use the actual tap coordinate so that a park opens from any point inside its shape.
+  static Place? placeFromRenderedFeature(Object? feature, {GeoPoint? tappedPoint}) {
     if (feature is! Map) return null;
     final properties = feature['properties'];
     final geometry = feature['geometry'];
-    if (properties is! Map || geometry is! Map || geometry['type'] != 'Point') return null;
-    final coordinates = geometry['coordinates'];
-    if (coordinates is! List || coordinates.length < 2 || coordinates[0] is! num || coordinates[1] is! num) return null;
+    if (properties is! Map || geometry is! Map) return null;
 
     final sourceLayer = feature['sourceLayer'] ?? feature['source-layer'];
     final layer = feature['layer'];
@@ -509,12 +526,45 @@ class StrasseMapController {
     final layerName = '${sourceLayer ?? layerId ?? ''}'.toLowerCase();
     final cls = properties['class'] is String ? (properties['class'] as String).toLowerCase() : '';
     final sub = properties['subclass'] is String ? (properties['subclass'] as String) : null;
+    final normalizedSub = sub?.toLowerCase() ?? '';
     final isPoiLayer = layerName.contains('poi') ||
         layerName.contains('amenit') ||
         layerName.contains('shop') ||
         layerName.contains('tourism') ||
-        layerName.contains('transit');
+        layerName.contains('transit') ||
+        layerName.contains('park') ||
+        layerName.contains('water') ||
+        layerName.contains('landuse') ||
+        layerName.contains('landcover') ||
+        layerName.contains('natural') ||
+        layerName.contains('leisure') ||
+        layerName.contains('historic');
     if (!isPoiLayer && !_renderedPoiClasses.contains(cls)) return null;
+
+    final geometryType = geometry['type'];
+    double lat;
+    double lon;
+    if (geometryType == 'Point') {
+      final coordinates = geometry['coordinates'];
+      if (coordinates is! List || coordinates.length < 2 || coordinates[0] is! num || coordinates[1] is! num) return null;
+      lon = (coordinates[0] as num).toDouble();
+      lat = (coordinates[1] as num).toDouble();
+    } else if (geometryType == 'Polygon' || geometryType == 'MultiPolygon') {
+      final isNamedArea = _renderedPoiAreaClasses.contains(normalizedSub) ||
+          _renderedPoiAreaClasses.contains(cls) ||
+          {'leisure', 'natural', 'historic', 'landuse', 'landcover', 'waterway'}.contains(cls) ||
+          layerName.contains('park') ||
+          layerName.contains('water') ||
+          layerName.contains('landuse') ||
+          layerName.contains('landcover');
+      if (!isNamedArea || tappedPoint == null) return null;
+      lat = tappedPoint.lat;
+      lon = tappedPoint.lon;
+    } else {
+      return null;
+    }
+
+    if (!lat.isFinite || !lon.isFinite || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
 
     final nameCandidates = [
       properties['name:fr'],
@@ -527,9 +577,6 @@ class StrasseMapController {
     final name = nameCandidates.whereType<String>().map((value) => value.trim()).firstWhere((value) => value.isNotEmpty, orElse: () => '');
     if (name.isEmpty) return null;
 
-    final lon = (coordinates[0] as num).toDouble();
-    final lat = (coordinates[1] as num).toDouble();
-    if (!lat.isFinite || !lon.isFinite || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
     final id = feature['id']?.toString();
     final stableId = id == null || id.isEmpty ? '${lat.toStringAsFixed(6)},${lon.toStringAsFixed(6)}' : id;
     return Place(
@@ -543,7 +590,7 @@ class StrasseMapController {
 
   /// Lieu déjà repéré dans la zone touchée. Interroge le style chargé plutôt que des identifiants
   /// de couches propriétaires qui n'existent pas chez tous les fournisseurs MapLibre.
-  Future<Place?> placeAt(math.Point<double> screen) async {
+  Future<Place?> placeAt(math.Point<double> screen, {GeoPoint? tappedPoint}) async {
     final c = _c;
     if (c == null) return null;
     try {
@@ -552,7 +599,7 @@ class StrasseMapController {
       if (layerIds.isEmpty) return null;
       final found = await c.queryRenderedFeaturesInRect(rect, layerIds, null);
       for (final feature in found) {
-        final place = placeFromRenderedFeature(feature);
+        final place = placeFromRenderedFeature(feature, tappedPoint: tappedPoint);
         if (place != null) return place;
       }
     } catch (_) {
@@ -1095,7 +1142,7 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
           },
           onMapClick: (math.Point<double> pt, ml.LatLng ll) async {
             if (widget.onPlaceTap != null) {
-              final place = await _controller.placeAt(pt);
+              final place = await _controller.placeAt(pt, tappedPoint: GeoPoint(ll.latitude, ll.longitude));
               if (place != null) {
                 widget.onPlaceTap!(place);
                 return;

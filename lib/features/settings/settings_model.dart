@@ -125,7 +125,6 @@ class AppSettings {
     // Confidentialité & modules facultatifs
     this.historyEnabled = true,
     this.statsEnabled = true,
-    this.assistantEnabled = true,
     this.autoSync = true,
     // Notifications (facultatives, demandées seulement à l'activation)
     this.notifyDownloads = false,
@@ -237,7 +236,6 @@ class AppSettings {
 
   final bool historyEnabled;
   final bool statsEnabled;
-  final bool assistantEnabled;
   final bool autoSync;
 
   final bool notifyDownloads;
@@ -314,7 +312,6 @@ class AppSettings {
     bool? announceReports,
     bool? historyEnabled,
     bool? statsEnabled,
-    bool? assistantEnabled,
     bool? autoSync,
     bool? notifyDownloads,
     bool? notifySync,
@@ -381,7 +378,6 @@ class AppSettings {
         announceReports: announceReports ?? this.announceReports,
         historyEnabled: historyEnabled ?? this.historyEnabled,
         statsEnabled: statsEnabled ?? this.statsEnabled,
-        assistantEnabled: assistantEnabled ?? this.assistantEnabled,
         autoSync: autoSync ?? this.autoSync,
         notifyDownloads: notifyDownloads ?? this.notifyDownloads,
         notifySync: notifySync ?? this.notifySync,
@@ -449,7 +445,6 @@ class AppSettings {
         'announceReports': announceReports,
         'historyEnabled': historyEnabled,
         'statsEnabled': statsEnabled,
-        'assistantEnabled': assistantEnabled,
         'autoSync': autoSync,
         'notifyDownloads': notifyDownloads,
         'notifySync': notifySync,
@@ -579,7 +574,6 @@ class AppSettings {
       announceReports: b('announceReports', d.announceReports),
       historyEnabled: b('historyEnabled', d.historyEnabled),
       statsEnabled: b('statsEnabled', d.statsEnabled),
-      assistantEnabled: b('assistantEnabled', d.assistantEnabled),
       autoSync: b('autoSync', d.autoSync),
       notifyDownloads: b('notifyDownloads', d.notifyDownloads),
       notifySync: b('notifySync', d.notifySync),

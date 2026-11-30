@@ -21,7 +21,6 @@ import 'package:strasse/data/repositories/offline_repository.dart';
 import 'package:strasse/data/repositories/places_repository.dart';
 import 'package:strasse/data/repositories/trips_repository.dart';
 import 'package:strasse/domain/domain.dart';
-import 'package:strasse/features/assistant/assistant_engine.dart';
 import 'package:strasse/features/location/location_service.dart';
 import 'package:strasse/features/map/map_style_builder.dart';
 import 'package:strasse/features/notifications/notifications_service.dart';
@@ -201,7 +200,6 @@ final notificationsProvider = Provider<NotificationsService>((ref) => Notificati
 
 final voiceProvider = Provider<VoiceService>((ref) => VoiceService());
 
-final assistantProvider = Provider<AssistantEngine>((ref) => const LocalRuleAssistant());
 
 final locationFixOnceProvider = Provider<GeoPoint?>((ref) => ref.read(locationControllerProvider).fix?.point);
 

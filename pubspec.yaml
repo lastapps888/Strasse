@@ -1,7 +1,7 @@
 name: strasse
 description: "Strasse : navigation GPS gratuite, sans publicité, respectueuse de la vie privée."
 publish_to: "none"
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: ">=3.10.0 <4.0.0"
@@ -51,7 +51,6 @@ dependencies:
   just_audio_background: ^0.0.1-beta.13
   audio_session: ^0.1.21
   flutter_web_auth_2: ^4.1.0
-  google_sign_in: '>=7.1.1 <7.2.0'
   home_widget: ^0.10.0
   intl: any
 

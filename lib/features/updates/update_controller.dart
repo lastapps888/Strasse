@@ -24,7 +24,7 @@ class UpdateState {
   final String? apkPath;
   final String? ipaPath;
 
-  bool get available => release != null && installed.isNotEmpty && compareVersions(release!.version, installed) > 0;
+  bool get available => release != null && installed.isNotEmpty && isNewerVersion(release!.version, installed);
   bool get showBadge => available && !seen;
 
   UpdateState copyWith({String? installed, AppRelease? release, bool clearRelease = false, UpdatePhase? phase, double? progress, String? message, bool clearMessage = false, DateTime? checkedAt, bool? seen, String? apkPath, String? ipaPath}) => UpdateState(

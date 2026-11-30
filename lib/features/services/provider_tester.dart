@@ -212,6 +212,11 @@ class ProviderTester {
         return id.isEmpty
             ? (false, 'Identifiant client à renseigner (bouton « Identifiants »).')
             : (true, 'Identifiant renseigné. La connexion se teste dans l\'onglet Musique.');
+      case 'tidal':
+        final id = resolver.credential(p, 'clientId');
+        return id.isEmpty
+            ? (false, 'Client ID TIDAL à renseigner (bouton « Identifiants »).')
+            : (true, 'Client ID renseigné. La connexion OAuth se teste dans l’onglet Musique.');
       default:
         return (true, 'Fonction native : aucune adresse à tester.');
     }
