@@ -109,8 +109,6 @@ class ProviderResolver {
         return config.openTripMapKey.trim();
       case 'spotify.clientId':
         return config.spotifyClientId.trim();
-      case 'tidal.clientId':
-        return config.tidalClientId.trim();
     }
     return '';
   }
