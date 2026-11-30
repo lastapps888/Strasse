@@ -14,7 +14,6 @@ No private keys should be included within the application (as a mobile app is co
 | `STRASSE_OTP_URL` | Your OpenTripPlanner instance | no (the transit map still shows OpenStreetMap lines and stops) |
 | `STRASSE_OVERPASS_URL` | Custom Overpass API endpoint (`…/api/interpreter`) | no (public instances are selected by default) |
 | `STRASSE_SPOTIFY_CLIENT_ID` | Public Spotify PKCE Client ID (build-time value; can also be entered in Settings) | no (Spotify remains unavailable until an ID is supplied) |
-| `STRASSE_TIDAL_CLIENT_ID` | Public TIDAL OAuth client ID (build-time value; can also be entered in Settings) | no (TIDAL remains unavailable until an ID is supplied) |
 | `STRASSE_API_URL` | Strasse backend (accounts, synchronization, reports, traffic) | no |
 
 What you need to host or select:
@@ -46,9 +45,9 @@ Register the exact redirect URI `strasse://spotify-callback` in the Spotify deve
 
 Apple Music uses the native MusicKit bridge on iOS; it is not available on Android. Register an explicit App ID that exactly matches the iOS bundle identifier and enable the **MusicKit** App Service for that App ID in the Apple Developer account. The application already includes `NSAppleMusicUsageDescription` and requests the user's permission at runtime. Personal library browsing requires iOS 16 or newer in this implementation; catalog playback requires a subscription that permits playback. The unsigned CI build only checks compilation: distribution still needs a correctly configured App ID, provisioning and signing.
 
-### TIDAL
+### Other music services
 
-Register a TIDAL developer application and configure the redirect URI `strasse://tidal-callback`. Set `STRASSE_TIDAL_CLIENT_ID` in the build environment or enter the public Client ID in **Settings → Services → TIDAL → Credentials**. Strasse uses the official TIDAL OAuth 2.1 authorization-code flow with PKCE; no client secret is embedded in the mobile application. It can search the catalogue and read playlists only when the TIDAL app has the required access tier and the user grants `search.read` and `playlists.read`. TIDAL may require production approval before a public release can use user-library scopes. Selecting a track or playlist opens the TIDAL application or its official web player: playback audio and playback controls are not provided inside Strasse.
+TIDAL's current account search and playlist endpoints require the `r_usr` scope, which the API reference classifies as internal. Catalogue-only access through client credentials requires a client secret and a server-side integration; Strasse does not embed that secret or operate a configured TIDAL proxy. Amazon Music's Web API remains in closed beta. Qobuz issues API credentials through its partner program rather than a self-service public developer portal. These services are therefore not exposed as working integrations in Strasse.
 
 ### MapillaryJS
 
