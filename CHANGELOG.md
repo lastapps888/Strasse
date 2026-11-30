@@ -1,13 +1,13 @@
 # Changelog
 
 ## 1.0.2
-- Added optional TIDAL catalogue search and access to playlists granted to the application. Playback stays in TIDAL.
 - Removed the unsupported YouTube Music integration and the local assistant feature.
+- Removed incomplete music providers that require internal or partner-only API access.
 - Fixed update detection between beta and stable releases.
 - Improved map selection for named parks and other place areas.
 - Expanded public transport line coverage and line details.
 - Added reservation search fallbacks when an establishment has no direct booking link.
-- Improved the KartaView proxy so image lookup does not depend on the D1 rate-limit table.
+- Improved the KartaView image proxy and wait for each image to load before showing the viewer as ready.
 
 ## 1.0.0 (initial version, uncompiled)
 - Full-featured application: map, search, routing (car, walking, cycling, public transport), voice-guided navigation with re-routing, favorites and collections, trip history, statistics, traffic and incident reporting, optional account and synchronization, settings, and privacy controls.
