@@ -234,6 +234,8 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
   let images = [];
   let index = 0;
   let sphere = null;
+  let photoLoadId = 0;
+  const failedImages = new Set();
   const post = (value) => { if (window.StreetViewerStatus) StreetViewerStatus.postMessage(value); };
   const status = (message) => { document.getElementById('status').textContent = message; };
 
@@ -272,7 +274,15 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
   }
 
   function imageUrl(photo) {
-    const candidates = [photo.fileurlProc, photo.fileUrl, photo.fileurlTh, photo.fileurlLTh, photo.fileurl];
+    const candidates = [
+      photo.imageProcUrl,
+      photo.imageUrl,
+      photo.fileurlProc,
+      photo.fileurlLTh,
+      photo.fileurlTh,
+      photo.fileurl,
+      photo.fileUrl,
+    ];
     for (const candidate of candidates) {
       if (typeof candidate === 'string' && candidate.startsWith('https://')) {
         return candidate.replace('[[sizeprefix]]', 'lth');
@@ -284,12 +294,44 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
   function setPhoto(next) {
     if (!images.length) return;
     index = (next + images.length) % images.length;
+    const currentIndex = index;
+    if (failedImages.has(currentIndex)) {
+      const replacement = nextAvailablePhoto(currentIndex);
+      if (replacement < 0) {
+        post('error:Aucune image KartaView ne peut être chargée.');
+        return;
+      }
+      index = replacement;
+      return setPhoto(index);
+    }
+
     const photo = images[index];
     const url = imageUrl(photo);
     if (!url) {
-      status('Cette image KartaView ne possède pas de lien exploitable.');
+      failedImages.add(currentIndex);
+      const replacement = nextAvailablePhoto(currentIndex);
+      if (replacement >= 0) return setPhoto(replacement);
+      post('error:Aucune image KartaView ne possède de lien exploitable.');
       return;
     }
+
+    const loadId = ++photoLoadId;
+    const ready = () => {
+      if (loadId === photoLoadId) post('ready');
+    };
+    const failed = () => {
+      if (loadId !== photoLoadId) return;
+      failedImages.add(currentIndex);
+      const replacement = nextAvailablePhoto(currentIndex);
+      if (replacement >= 0) {
+        status('Image indisponible, chargement de la suivante…');
+        setPhoto(replacement);
+      } else {
+        status('Aucune image de cette séquence ne peut être chargée.');
+        post('error:Aucune image de cette séquence ne peut être chargée.');
+      }
+    };
+
     const date = photo.shotDate || photo.dateAdded || 'date inconnue';
     const heading = Number(photo.heading);
     const suffix = Number.isFinite(heading) ? ' · cap ' + Math.round(heading) + '°' : '';
@@ -298,7 +340,6 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
     const isSphere = String(photo.projection || '').toUpperCase() === 'SPHERE' ||
       Number(photo.fieldOfView) >= 300;
     if (isSphere && window.pannellum) {
-      document.getElementById('flat').style.display = 'none';
       if (sphere) {
         try { sphere.destroy(); } catch (_) {}
         sphere = null;
@@ -312,14 +353,27 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
         showZoomCtrl:true,
         hfov:100,
       });
+      sphere.on('load', ready);
+      sphere.on('error', failed);
     } else {
       if (sphere) {
         try { sphere.destroy(); } catch (_) {}
         sphere = null;
       }
       document.getElementById('viewer').innerHTML = '<img id="flat" alt="Photo de rue KartaView" style="width:100%;height:100%;object-fit:contain">';
-      document.getElementById('flat').src = url;
+      const image = document.getElementById('flat');
+      image.onload = ready;
+      image.onerror = failed;
+      image.src = url;
     }
+  }
+
+  function nextAvailablePhoto(from) {
+    for (let offset = 1; offset <= images.length; offset++) {
+      const candidate = (from + offset) % images.length;
+      if (!failedImages.has(candidate)) return candidate;
+    }
+    return -1;
   }
 
   window.move = function(delta) { setPhoto(index + delta); };
@@ -368,7 +422,6 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
       }
     }
     setPhoto(nearestIndex);
-    post('ready');
   }
 
   start().catch(function(error) {
