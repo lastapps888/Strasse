@@ -20,7 +20,6 @@ enum ServiceCategory {
   spotify('spotify', 'Spotify', 'Contrôle de la lecture Spotify.'),
   appleMusic('appleMusic', 'Apple Music', 'Lecture et recherche Apple Music (iOS).'),
   deezer('deezer', 'Deezer', 'Recherche et extraits Deezer.'),
-  tidal('tidal', 'TIDAL', 'Recherche et playlists avec l’API officielle TIDAL.'),
   localMusic('localMusic', 'Musique locale', 'Fichiers audio de l\'appareil.');
 
   const ServiceCategory(this.id, this.label, this.description);
