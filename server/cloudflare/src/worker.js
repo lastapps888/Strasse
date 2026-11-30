@@ -332,7 +332,7 @@ const routes = {
       if (!upstream.ok || payload?.status?.apiCode !== 600) {
         return fail(502, 'KartaView n’a pas fourni les images de cette séquence.', 'kartaview_upstream_error');
       }
-      return reply(payload);
+      return reply(normalizeKartaViewPayload(payload));
     } catch (_) {
       return fail(502, 'Le service KartaView est momentanément injoignable.', 'kartaview_unreachable');
     }
