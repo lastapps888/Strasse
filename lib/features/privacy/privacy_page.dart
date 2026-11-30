@@ -57,7 +57,7 @@ class PrivacyPage extends ConsumerWidget {
         const _Doc(
           icon: Icons.library_music_rounded,
           title: 'Services musicaux',
-          text: 'Les recherches et bibliothèques consultent uniquement le service musical choisi. Les autorisations de compte sont conservées dans le stockage sécurisé de l’appareil. TIDAL ne fournit à Strasse que les métadonnées et playlists autorisées ; la lecture s’ouvre dans son application.',
+          text: 'Les recherches et bibliothèques consultent uniquement le service musical choisi. Les autorisations de compte sont conservées dans le stockage sécurisé de l’appareil.',
         ),
         const _Doc(
           icon: Icons.search_rounded,
