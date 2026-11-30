@@ -203,7 +203,7 @@ test('KartaView nearby validates coordinates and proxies its public imagery API'
     requestUrl = new URL(String(url));
     return new Response(JSON.stringify({
       status: { apiCode: 600, apiMessage: 'Success' },
-      result: { data: [{ id: 'photo-1', sequenceId: '12345', lat: '48.85', lng: '2.35' }] },
+      result: { data: [{ id: 'photo-1', sequenceId: '12345', lat: '48.85', lng: '2.35', fileurlProc: 'https://storage13.openstreetcam.org/photo-1.jpg' }] },
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   try {
@@ -217,6 +217,9 @@ test('KartaView nearby validates coordinates and proxies its public imagery API'
     assert.equal(response.status, 200);
     assert.equal(json.status.apiCode, 600);
     assert.equal(json.result.data[0].sequenceId, '12345');
+    assert.ok(json.result.data[0].imageProcUrl.startsWith('https://cdn.kartaview.org/pr:sharp/'));
+    const nearbyImageToken = json.result.data[0].imageProcUrl.split('/').pop();
+    assert.equal(Buffer.from(nearbyImageToken, 'base64url').toString('utf8'), 'https://storage13.openstreetcam.org/photo-1.jpg');
     assert.equal(requestUrl.hostname, 'api.openstreetcam.org');
     assert.equal(requestUrl.pathname, '/2.0/photo/');
     assert.equal(requestUrl.searchParams.get('lat'), '48.85');
@@ -234,7 +237,7 @@ test('KartaView sequence photos validates the sequence ID and returns ordered fr
     requestUrl = new URL(String(url));
     return new Response(JSON.stringify({
       status: { apiCode: 600, apiMessage: 'Success' },
-      result: { data: [{ id: 'frame-1', sequenceId: '12345', fileurlProc: 'https://storage.example/frame.jpg' }] },
+      result: { data: [{ id: 'frame-1', sequenceId: '12345', fileurlProc: 'https://storage21.openstreetcam.org/frame.jpg' }] },
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   try {
@@ -247,6 +250,9 @@ test('KartaView sequence photos validates the sequence ID and returns ordered fr
     const json = await response.json();
     assert.equal(response.status, 200);
     assert.equal(json.result.data[0].id, 'frame-1');
+    assert.ok(json.result.data[0].imageProcUrl.startsWith('https://cdn.kartaview.org/pr:sharp/'));
+    const sequenceImageToken = json.result.data[0].imageProcUrl.split('/').pop();
+    assert.equal(Buffer.from(sequenceImageToken, 'base64url').toString('utf8'), 'https://storage21.openstreetcam.org/frame.jpg');
     assert.equal(requestUrl.searchParams.get('sequenceId'), '12345');
     assert.equal(requestUrl.searchParams.get('itemsPerPage'), '150');
   } finally {
