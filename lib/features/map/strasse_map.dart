@@ -1150,7 +1150,14 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
             }
             widget.onTap?.call(GeoPoint(ll.latitude, ll.longitude));
           },
-          onMapLongClick: (math.Point<double> _, ml.LatLng ll) => widget.onLongPress?.call(GeoPoint(ll.latitude, ll.longitude)),
+          onMapLongClick: (math.Point<double> screenPoint, ml.LatLng ll) async {
+            final tappedPoint = GeoPoint(ll.latitude, ll.longitude);
+            if (widget.onPlaceTap != null) {
+              final place = await _controller.placeAt(screenPoint, tappedPoint: tappedPoint);
+              if (place != null) return;
+            }
+            widget.onLongPress?.call(tappedPoint);
+          },
           onCameraIdle: widget.onCameraIdle,
           trackCameraPosition: true,
           compassEnabled: false,

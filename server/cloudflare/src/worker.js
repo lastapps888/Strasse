@@ -228,7 +228,7 @@ const routes = {
     }
 
     const ip = request.headers.get('cf-connecting-ip') || 'x';
-    if (!allowKartaViewRequest(ip)) {
+    if (!allowKartaViewRequest(await sha256Hex(ip))) {
       return fail(429, 'Trop de recherches KartaView. Réessayez plus tard.', 'rate_limited');
     }
     const upstreamUrl = new URL('https://api.openstreetcam.org/2.0/photo/');
@@ -265,7 +265,7 @@ const routes = {
     }
 
     const ip = request.headers.get('cf-connecting-ip') || 'x';
-    if (!allowKartaViewRequest(ip)) {
+    if (!allowKartaViewRequest(await sha256Hex(ip))) {
       return fail(429, 'Trop de requêtes KartaView. Réessayez plus tard.', 'rate_limited');
     }
     const upstreamUrl = new URL('https://api.openstreetcam.org/2.0/photo/');
