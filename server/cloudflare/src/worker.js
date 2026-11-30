@@ -49,7 +49,7 @@ function base64UrlUtf8(value) {
   const bytes = new TextEncoder().encode(value);
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 function kartaviewImageUrl(photo) {
@@ -72,7 +72,7 @@ function kartaviewImageUrl(photo) {
     } catch {
       continue;
     }
-    if (!/^storage\\d+\\.(?:openstreetcam\\.org|kartaview\\.org)$/.test(url.hostname)) {
+    if (!/^storage\d+\.(?:openstreetcam\.org|kartaview\.org)$/.test(url.hostname)) {
       return url.toString();
     }
     return 'https://cdn.kartaview.org/pr:sharp/' + base64UrlUtf8(url.toString());
