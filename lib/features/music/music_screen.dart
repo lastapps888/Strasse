@@ -216,12 +216,11 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
             ),
           ),
           if (st.source == null)
-            const Padding(padding: EdgeInsets.all(16), child: InfoBanner(icon: Icons.library_music_outlined, message: 'Choisissez une source de musique. Spotify et Apple Music disposent de leurs intégrations officielles ; Deezer propose des extraits ; TIDAL ouvre la lecture dans son application ; la musique locale est lue par Strasse.')),
+            const Padding(padding: EdgeInsets.all(16), child: InfoBanner(icon: Icons.library_music_outlined, message: 'Choisissez une source de musique. Spotify et Apple Music disposent de leurs intégrations officielles ; Deezer propose des extraits ; la musique locale est lue par Strasse.')),
           if (st.unavailable != null) Padding(padding: const EdgeInsets.all(16), child: InfoBanner(icon: Icons.block_rounded, tone: BannerTone.warning, message: st.unavailable!)),
           if (st.error != null) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: InfoBanner(icon: Icons.error_outline_rounded, tone: BannerTone.error, message: st.error!, action: st.needsLogin ? 'Se connecter' : null, onAction: st.needsLogin ? _ctrl.connect : null)),
           if (st.source != null && st.unavailable == null && !st.connected && !st.catalogAvailable) _connectCard(context, st),
-          if (st.connected && st.source == MusicSource.tidal) _tidalPlaybackCard(context)
-          else if (st.connected) _nowPlaying(context, st, caps!),
+          if (st.connected) _nowPlaying(context, st, caps!),
           if (st.connected || st.catalogAvailable) ...[
             if (caps!.search)
               Padding(
@@ -277,7 +276,6 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
       MusicSource.spotify => ('Connectez votre compte Spotify. Strasse commande l\'application Spotify installée sur cet appareil (compte Premium requis) : l\'audio n\'est pas lu par Strasse.', 'Se connecter à Spotify'),
       MusicSource.appleMusic => ('Autorisez l\'accès à Apple Music. Un abonnement actif est nécessaire pour la lecture ; iOS 15 ou plus récent.', 'Autoriser Apple Music'),
       MusicSource.deezer => ('Parcourez le catalogue Deezer et écoutez les extraits disponibles.', 'Parcourir Deezer'),
-      MusicSource.tidal => ('Connectez votre compte TIDAL pour rechercher le catalogue et consulter vos playlists. Les titres s’ouvrent dans l’application TIDAL.', 'Se connecter à TIDAL'),
       MusicSource.local => ('Lisez les musiques de votre appareil. Rien n\'est envoyé sur Internet.', 'Autoriser l\'accès à la musique'),
     };
     return Padding(
@@ -308,32 +306,6 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
       ),
     );
   }
-
-  Widget _tidalPlaybackCard(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.equalizer_rounded, size: 26),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('TIDAL connecté', style: context.tt.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 4),
-                      const Text('La recherche et les playlists sont disponibles dans Strasse. La lecture et les commandes sont ouvertes dans l’application TIDAL.'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
 
   Widget _nowPlaying(BuildContext context, MusicState st, MusicCapabilities caps) {
     final snap = st.snapshot;
