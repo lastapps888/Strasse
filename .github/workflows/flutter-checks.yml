@@ -133,7 +133,7 @@ jobs:
           raw_paths = subprocess.check_output([
               "git", "diff", "--name-only", "--diff-filter=ACMRT", "-z", diff_range
           ])
-          paths = [Path(item.decode("utf-8")) for item in raw_paths.split(b"\\0") if item]
+          paths = [Path(item.decode("utf-8")) for item in raw_paths.split(b"\0") if item]
 
           archive = Path("build/strasse-modified-files.zip")
           archive.parent.mkdir(parents=True, exist_ok=True)
