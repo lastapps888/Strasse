@@ -91,7 +91,7 @@ jobs:
 
   changed-files-archive:
     name: Archive modified source files
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -101,7 +101,9 @@ jobs:
 
       - name: Create archive with original directory structure
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+          HEAD_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           python3 - <<'PY'
           import os
@@ -109,11 +111,30 @@ jobs:
           import zipfile
           from pathlib import Path
 
-          base = os.environ["PR_BASE_SHA"]
-          raw_paths = subprocess.check_output(
-              ["git", "diff", "--name-only", "--diff-filter=ACMRT", "-z", f"{base}...HEAD"]
-          )
-          paths = [Path(item.decode("utf-8")) for item in raw_paths.split(b"\0") if item]
+          base = os.environ.get("BASE_SHA", "").strip()
+          head = os.environ["HEAD_SHA"]
+          event = os.environ["EVENT_NAME"]
+
+          if not base or not base.strip("0"):
+              parents = subprocess.check_output(
+                  ["git", "rev-list", "--parents", "-n", "1", head],
+                  text=True,
+              ).split()
+              if len(parents) > 1:
+                  base = parents[1]
+              else:
+                  base = subprocess.check_output(
+                      ["git", "hash-object", "-t", "tree", "--stdin"],
+                      input="",
+                      text=True,
+                  ).strip()
+
+          diff_range = f"{base}...{head}" if event == "pull_request" else f"{base}..{head}"
+          raw_paths = subprocess.check_output([
+              "git", "diff", "--name-only", "--diff-filter=ACMRT", "-z", diff_range
+          ])
+          paths = [Path(item.decode("utf-8")) for item in raw_paths.split(b"\\0") if item]
+
           archive = Path("build/strasse-modified-files.zip")
           archive.parent.mkdir(parents=True, exist_ok=True)
           included = []
@@ -122,23 +143,25 @@ jobs:
                   if path.is_file():
                       output.write(path, arcname=path.as_posix())
                       included.append(path.as_posix())
-          if not included:
-              raise SystemExit("No modified source files were found for the archive.")
-          print(f"Archived {len(included)} modified source files:")
+
+          print(f"Archived {len(included)} modified files to {archive}:")
           for path in included:
               print(path)
+          if not included:
+              print("No added or modified files were found; an empty valid archive was created.")
           PY
 
       - name: Upload modified source archive
         uses: actions/upload-artifact@v4
         with:
           name: strasse-modified-files
-          path: build/Strasse-1.0.0-beta6-modified-files.zip
+          path: build/strasse-modified-files.zip
           if-no-files-found: error
 
   ios-release:
     name: iOS release compilation (unsigned)
-    runs-on: macos-15
+    # Use the Intel macOS fleet instead of the repeatedly unavailable ARM64 runner pool.
+    runs-on: macos-26-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v4
