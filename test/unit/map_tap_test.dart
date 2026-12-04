@@ -138,6 +138,25 @@ void main() {
       expect(place, isNull);
     });
 
+    test('opens an unnamed point of interest using its OSM category label', () {
+      final place = StrasseMapController.placeFromRenderedFeature({
+        'sourceLayer': 'poi',
+        'properties': {
+          'class': 'amenity',
+          'subclass': 'school',
+          'amenity': 'school',
+        },
+        'geometry': {
+          'type': 'Point',
+          'coordinates': [4.8357, 45.7640],
+        },
+      });
+
+      expect(place, isNotNull);
+      expect(place!.category, 'school');
+      expect(place.name, isNotEmpty);
+    });
+
     test('does not turn polygon or unnamed features into a place sheet', () {
       final polygon = StrasseMapController.placeFromRenderedFeature({
         'sourceLayer': 'poi',

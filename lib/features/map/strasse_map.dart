@@ -545,6 +545,7 @@ class StrasseMapController {
       'amenity', 'shop', 'tourism', 'leisure', 'historic', 'healthcare',
       'office', 'craft', 'club', 'sport', 'railway', 'public_transport',
       'aeroway', 'natural', 'man_made', 'emergency', 'place', 'building',
+      'landuse', 'landcover', 'waterway', 'barrier', 'military',
     ].firstWhere(
       (key) => properties[key] is String && (properties[key] as String).trim().isNotEmpty,
       orElse: () => '',
@@ -562,7 +563,7 @@ class StrasseMapController {
     } else if (geometryType == 'Polygon' || geometryType == 'MultiPolygon') {
       final isNamedArea = _renderedPoiAreaClasses.contains(normalizedSub) ||
           _renderedPoiAreaClasses.contains(cls) ||
-          {'leisure', 'natural', 'historic', 'landuse', 'landcover', 'waterway', 'building'}.contains(cls) ||
+          {'leisure', 'natural', 'historic', 'landuse', 'landcover', 'waterway', 'building', 'aeroway', 'military', 'man_made'}.contains(cls) ||
           osmTagKey == 'building' ||
           layerName.contains('park') ||
           layerName.contains('water') ||
@@ -587,7 +588,12 @@ class StrasseMapController {
       properties['official_name'],
       properties['brand'],
     ];
-    final name = nameCandidates.whereType<String>().map((value) => value.trim()).firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    final taggedValue = osmTagKey.isEmpty ? '' : '${properties[osmTagKey]}';
+    final tagLabel = osmTagKey.isEmpty ? '' : Place.categoryLabel(osmTagKey, taggedValue);
+    final name = nameCandidates.whereType<String>().map((value) => value.trim()).firstWhere(
+          (value) => value.isNotEmpty,
+          orElse: () => tagLabel.isNotEmpty ? tagLabel : (sub ?? cls),
+        );
     if (name.isEmpty) return null;
 
     final id = feature['id']?.toString();
@@ -607,11 +613,24 @@ class StrasseMapController {
     final c = _c;
     if (c == null) return null;
     try {
-      final rect = Rect.fromCenter(center: Offset(screen.x, screen.y), width: 48, height: 48);
+      final rect = Rect.fromCenter(center: Offset(screen.x, screen.y), width: 72, height: 72);
       final layerIds = (await c.getLayerIds()).whereType<String>().toList(growable: false);
       if (layerIds.isEmpty) return null;
       final found = await c.queryRenderedFeaturesInRect(rect, layerIds, null);
-      for (final feature in found) {
+      final ordered = found.toList();
+      ordered.sort((a, b) {
+        int priority(Object? feature) {
+          if (feature is! Map) return 4;
+          final layer = feature['layer'];
+          final id = (layer is Map ? layer['id'] : null)?.toString() ?? '';
+          if (id.contains('poi-dot')) return 0;
+          if (id.contains('poi-label')) return 1;
+          if (id.contains('transit')) return 2;
+          return 3;
+        }
+        return priority(a).compareTo(priority(b));
+      });
+      for (final feature in ordered) {
         final place = placeFromRenderedFeature(feature, tappedPoint: tappedPoint);
         if (place != null) return place;
       }
@@ -1073,6 +1092,17 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
     });
   }
 
+  void _scheduleLoadedStyleCheck() {
+    _styleRetryTimer?.cancel();
+    _styleRetryTimer = Timer(const Duration(seconds: 12), () async {
+      if (!mounted || _checkingMapProvider) return;
+      final resolver = ref.read(providerResolverProvider);
+      final provider = _activeTilesProvider ?? resolver.selected(ServiceCategory.tiles);
+      final healthy = await _mapHealthCheck.isHealthy(provider, resolver);
+      if (mounted && !healthy) _retryStyleProvider();
+    });
+  }
+
   void _retryStyleProvider() {
     if (!mounted) return;
     final resolver = ref.read(providerResolverProvider);
@@ -1175,6 +1205,7 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
         ml.MapLibreMap(
           key: ValueKey<int>(_mapWidgetKey),
           styleString: style,
+          attributionEnabled: false,
           initialCameraPosition: ml.CameraPosition(target: _ll(target), zoom: zoom),
           onMapCreated: (c) {
             _controller.attach(c);
@@ -1189,6 +1220,7 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
             final source = currentResolver.mapSource(provider: _activeTilesProvider ?? currentResolver.selected(ServiceCategory.tiles));
             _controller.setExternalSatelliteEnabled(source.styleUrl != null && ref.read(settingsProvider).showSatellite);
             _controller.reapply();
+            _scheduleLoadedStyleCheck();
           },
           onMapClick: (math.Point<double> pt, ml.LatLng ll) async {
             if (widget.onPlaceTap != null) {

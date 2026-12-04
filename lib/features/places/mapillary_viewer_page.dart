@@ -161,10 +161,10 @@ html,body,#mly{margin:0;width:100%;height:100%;overflow:hidden;background:#111;f
   async function start(){
     if (!window.mapillary || !mapillary.Viewer) throw new Error('La bibliothèque MapillaryJS ne s’est pas chargée.');
     const url = new URL('https://graph.mapillary.com/images');
-    url.searchParams.set('lat', String(lat));
-    url.searchParams.set('lng', String(lng));
-    url.searchParams.set('radius', '50');
-    url.searchParams.set('limit', '1');
+    const padLat = 0.00055;
+    const padLng = padLat / Math.max(0.2, Math.cos(lat * Math.PI / 180));
+    url.searchParams.set('bbox', [lng - padLng, lat - padLat, lng + padLng, lat + padLat].join(','));
+    url.searchParams.set('limit', '20');
     url.searchParams.set('fields', 'id');
     const response = await fetch(url.toString(), {headers:{Authorization:'OAuth ' + token}});
     if (!response.ok) throw new Error('Mapillary API : HTTP ' + response.status);
@@ -240,12 +240,47 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
   const status = (message) => { document.getElementById('status').textContent = message; };
 
   async function getJson(path) {
-    const response = await fetch(apiBase + path, {headers:{Accept:'application/json'}});
-    const payload = await response.json();
-    if (!response.ok || payload.error) {
-      throw new Error(payload.error && payload.error.message ? payload.error.message : 'HTTP ' + response.status);
+    const proxyController = new AbortController();
+    const proxyTimeout = setTimeout(() => proxyController.abort(), 9000);
+    try {
+      const response = await fetch(apiBase + path, {headers:{Accept:'application/json'}, signal:proxyController.signal});
+      const payload = await response.json();
+      if (response.ok && !payload.error) return payload;
+    } catch (_) {
+      // Si le relais Strasse ne répond pas, le même client essaie le point d'accès public KartaView.
+    } finally {
+      clearTimeout(proxyTimeout);
     }
-    return payload;
+
+    const direct = new URL('https://api.kartaview.org/2.0/photo/');
+    const requested = new URL(path, 'https://strasse.invalid');
+    if (requested.pathname === '/v1/kartaview/nearby') {
+      direct.searchParams.set('lat', requested.searchParams.get('lat') || String(lat));
+      direct.searchParams.set('lng', requested.searchParams.get('lng') || String(lng));
+      direct.searchParams.set('radius', requested.searchParams.get('radius') || '500');
+      direct.searchParams.set('zoomLevel', requested.searchParams.get('zoomLevel') || '18');
+      direct.searchParams.set('join', 'sequence');
+      direct.searchParams.set('orderBy', 'id');
+      direct.searchParams.set('orderDirection', 'desc');
+    } else {
+      const parts = requested.pathname.split('/');
+      const sequenceIndex = parts.indexOf('sequences');
+      if (sequenceIndex < 0 || !parts[sequenceIndex + 1]) throw new Error('Requête KartaView non reconnue.');
+      direct.searchParams.set('sequenceId', decodeURIComponent(parts[sequenceIndex + 1]));
+      direct.searchParams.set('page', requested.searchParams.get('page') || '1');
+      direct.searchParams.set('itemsPerPage', '150');
+    }
+
+    const directController = new AbortController();
+    const directTimeout = setTimeout(() => directController.abort(), 12000);
+    try {
+      const response = await fetch(direct.toString(), {headers:{Accept:'application/json'}, signal:directController.signal});
+      const payload = await response.json();
+      if (!response.ok || payload.error) throw new Error(payload.error && payload.error.message ? payload.error.message : 'HTTP ' + response.status);
+      return payload;
+    } finally {
+      clearTimeout(directTimeout);
+    }
   }
 
   function asArray(value) {

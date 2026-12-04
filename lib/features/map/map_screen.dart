@@ -659,7 +659,7 @@ class _LayersSheet extends ConsumerWidget {
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('© Contributeurs OpenStreetMap'),
+                  const Text('© Contributeurs OpenStreetMap · ODbL'),
                   if (config.tilesAttribution.trim().isNotEmpty) Text(config.tilesAttribution.trim()),
                   if (s.showSatellite) const Text('Imagerie : Copernicus Sentinel-2 · EOX et orthophotographies IGN (Licence Ouverte).'),
                   const Text('Données de transports en commun : OpenStreetMap · Transitous'),
