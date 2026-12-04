@@ -592,7 +592,9 @@ class StrasseMapController {
     final tagLabel = osmTagKey.isEmpty ? '' : (Place.categoryLabel(osmTagKey, taggedValue) ?? '');
     final name = nameCandidates.whereType<String>().map((value) => value.trim()).firstWhere(
           (value) => value.isNotEmpty,
-          orElse: () => tagLabel.isNotEmpty ? tagLabel : (sub ?? cls),
+          // A category label is useful for a point only when the rendered feature carries
+          // an actual OSM key/value pair. Never turn unnamed generic areas into place cards.
+          orElse: () => geometryType == 'Point' && osmTagKey.isNotEmpty ? tagLabel : '',
         );
     if (name.isEmpty) return null;
 
