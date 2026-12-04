@@ -57,6 +57,7 @@ class ProviderResolver {
   String _buildTimeAdapter(ServiceCategory c) {
     switch (c) {
       case ServiceCategory.geocoding:
+        return 'photon';
       case ServiceCategory.reverse:
         return 'nominatim';
       case ServiceCategory.transit:

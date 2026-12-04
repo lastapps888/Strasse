@@ -12,8 +12,8 @@ class TransitLinesClient {
   TransitLinesClient(this.endpoints, {Dio? dio, String userAgent = ''})
       : _dio = dio ??
             Dio(BaseOptions(
-              connectTimeout: const Duration(seconds: 8),
-              receiveTimeout: const Duration(seconds: 40),
+              connectTimeout: const Duration(seconds: 5),
+              receiveTimeout: const Duration(seconds: 18),
               responseType: ResponseType.json,
               headers: {'Accept': 'application/json', if (userAgent.isNotEmpty) 'User-Agent': userAgent},
             ));
@@ -35,7 +35,7 @@ class TransitLinesClient {
   static String buildQuery(GeoBounds b, {required bool withBuses, int limit = 240}) {
     final box = '${b.south.toStringAsFixed(5)},${b.west.toStringAsFixed(5)},${b.north.toStringAsFixed(5)},${b.east.toStringAsFixed(5)}';
     final modes = withBuses ? '$_heavy|bus|trolleybus' : _heavy;
-    return '[out:json][timeout:30];'
+    return '[out:json][timeout:16];'
         '(relation["type"="route"]["route"~"^($modes)\$"]($box);'
         'way["aerialway"~"^(cable_car|gondola|mixed_lift|funicular)\$"]($box););'
         'out geom tags $limit;';
@@ -78,7 +78,7 @@ class TransitLinesClient {
       'nwr["public_transport"~"^(platform|stop_position)\$"]["name"]',
       'nwr["railway"~"^(station|halt|platform|tram_stop|subway_entrance)\$"]["name"]',
     ];
-    return '[out:json][timeout:20];(${filters.map((filter) => '$filter($box);').join()});out center tags $limit;';
+    return '[out:json][timeout:12];(${filters.map((filter) => '$filter($box);').join()});out center tags $limit;';
   }
 
   Future<List<TransitStop>> stopsIn(GeoBounds b, {CancelToken? cancel, int limit = 160}) async {

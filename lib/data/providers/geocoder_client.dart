@@ -34,8 +34,8 @@ class GeocoderClient implements GeoBackend {
       : _dio = dio ??
             Dio(BaseOptions(
               baseUrl: baseUrl,
-              connectTimeout: const Duration(seconds: 6),
-              receiveTimeout: const Duration(seconds: 10),
+              connectTimeout: const Duration(seconds: 2),
+              receiveTimeout: const Duration(seconds: 3),
               headers: {
                 'Accept': 'application/json',
                 'Accept-Language': 'fr',
