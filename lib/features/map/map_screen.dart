@@ -25,6 +25,7 @@ import 'package:strasse/features/traffic/traffic_controller.dart';
 import 'package:strasse/features/transit/transit_sheets.dart';
 import 'package:strasse/features/transit/transit_style.dart';
 import 'package:strasse/features/widgets/navigation_widget_sync.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 enum FollowMode { off, follow, heading }
 
@@ -615,6 +616,7 @@ class _LayersSheet extends ConsumerWidget {
     final ctrl = ref.read(settingsProvider.notifier);
     final mapSource = ref.watch(providerResolverProvider).mapSource();
     final satelliteAvailable = mapSource.available;
+    final config = ref.watch(appConfigProvider);
     return SafeArea(
       child: SingleChildScrollView(
         controller: scrollController,
@@ -649,6 +651,22 @@ class _LayersSheet extends ConsumerWidget {
             SwitchRow(title: 'Sites touristiques', subtitle: 'Zoomez pour les afficher', value: s.showTourismSites, onChanged: (v) => ctrl.update((x) => x.copyWith(showTourismSites: v))),
             SwitchRow(title: 'Pistes cyclables', value: s.showCycleways, onChanged: (v) => ctrl.update((x) => x.copyWith(showCycleways: v))),
             SwitchRow(title: 'Signalements et incidents', subtitle: 'Nécessite un serveur Strasse', value: s.showTrafficEvents, onChanged: (v) => ctrl.update((x) => x.copyWith(showTrafficEvents: v))),
+            const Divider(height: 28),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              leading: const Icon(Icons.public_rounded),
+              title: const Text('Sources et crédits cartographiques'),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('© Contributeurs OpenStreetMap'),
+                  if (config.tilesAttribution.trim().isNotEmpty) Text(config.tilesAttribution.trim()),
+                  if (s.showSatellite) const Text('Imagerie : Copernicus Sentinel-2 · EOX et orthophotographies IGN (Licence Ouverte).'),
+                ],
+              ),
+              trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+              onTap: () => launchUrl(Uri.parse(AppConfig.osmCopyrightUrl), mode: LaunchMode.externalApplication),
+            ),
           ],
         ),
       ),
