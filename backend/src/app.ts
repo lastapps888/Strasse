@@ -12,7 +12,7 @@ import { registerReportRoutes } from './routes/reports.js';
 import { registerSyncRoutes } from './routes/sync.js';
 import { registerTrafficRoutes } from './routes/traffic.js';
 
-export const API_VERSION = '0.1.0';
+export const API_VERSION = '1.0.3';
 
 /**
  * Construit l'application. Les dépendances (dépôts, horloge, cache…) sont injectées :
