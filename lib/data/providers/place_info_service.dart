@@ -60,12 +60,12 @@ class PlaceInfoService {
 
   Future<PlaceInfo> lookup(Place place, {CancelToken? cancel}) async {
     if (place.name.trim().length < 3) return PlaceInfo.none;
-    final key = '${place.point.lat.toStringAsFixed(4)},${place.point.lon.toStringAsFixed(4)}|${place.name}';
+    final key = '$language|${place.point.lat.toStringAsFixed(4)},${place.point.lon.toStringAsFixed(4)}|${place.name}';
     final hit = _cache.get(key);
     if (hit != null) return hit;
     PlaceInfo info = PlaceInfo.none;
     try {
-      info = await _fetch(place, language, cancel) ?? (language == 'en' ? PlaceInfo.none : (await _fetch(place, 'en', cancel) ?? PlaceInfo.none));
+      info = await _fetch(place, language, cancel) ?? PlaceInfo.none;
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) rethrow;
       return PlaceInfo.none; // réseau indisponible : pas mis en cache, on réessaiera
@@ -75,7 +75,8 @@ class PlaceInfoService {
   }
 
   Future<PlaceInfo?> _fetch(Place place, String lang, CancelToken? cancel) async {
-    final r = await _dio.get<Map<String, dynamic>>(
+    // La recherche géographique sert à obtenir le titre exact dans la langue active.
+    final search = await _dio.get<Map<String, dynamic>>(
       'https://$lang.wikipedia.org/w/api.php',
       cancelToken: cancel,
       queryParameters: {
@@ -85,24 +86,35 @@ class PlaceInfoService {
         'ggscoord': '${place.point.lat}|${place.point.lon}',
         'ggsradius': 250,
         'ggslimit': 10,
-        'prop': 'pageimages|extracts|info',
+        'prop': 'pageimages',
         'piprop': 'thumbnail|name',
         'pithumbsize': 640,
-        'exintro': 1,
-        'explaintext': 1,
-        'exchars': 420,
-        'exlimit': 'max',
-        'inprop': 'url',
       },
     );
-    final pages = (r.data?['query'] as Map?)?['pages'];
+    final pages = (search.data?['query'] as Map?)?['pages'];
     if (pages is! Map) return null;
-    for (final p in pages.values) {
-      if (p is! Map) continue;
-      final title = '${p['title'] ?? ''}';
-      if (!sameName(place.name, title)) continue;
-      final thumb = p['thumbnail'] is Map ? (p['thumbnail'] as Map)['source'] as String? : null;
-      final file = p['pageimage'] as String?;
+
+    for (final raw in pages.values) {
+      if (raw is! Map) continue;
+      final title = '${raw['title'] ?? ''}'.trim();
+      if (title.isEmpty || !sameName(place.name, title)) continue;
+
+      // L'extrait est toujours demandé à l'API REST de la langue de l'interface.
+      // Aucun repli vers en.wikipedia.org : un article absent reste simplement sans aperçu.
+      final summaryResponse = await _dio.get<Map<String, dynamic>>(
+        'https://$lang.wikipedia.org/api/rest_v1/page/summary/${Uri.encodeComponent(title.replaceAll(' ', '_'))}',
+        cancelToken: cancel,
+      );
+      final summary = summaryResponse.data;
+      if (summary == null) return null;
+
+      final restTitle = '${summary['title'] ?? title}';
+      if (!sameName(place.name, restTitle)) continue;
+
+      final thumbnail = summary['thumbnail'] is Map
+          ? (summary['thumbnail'] as Map)['source'] as String?
+          : (raw['thumbnail'] is Map ? (raw['thumbnail'] as Map)['source'] as String? : null);
+      final file = raw['pageimage'] as String?;
       String? author, license, filePage;
       if (file != null) {
         final meta = await _commonsMeta(file, cancel);
@@ -110,15 +122,21 @@ class PlaceInfoService {
         license = meta.$2;
         filePage = 'https://commons.wikimedia.org/wiki/File:${Uri.encodeComponent(file)}';
       }
-      final extract = '${p['extract'] ?? ''}'.trim();
+      final extract = '${summary['extract'] ?? ''}'.trim();
+      final contentUrls = summary['content_urls'];
+      final desktop = contentUrls is Map && contentUrls['desktop'] is Map
+          ? contentUrls['desktop'] as Map
+          : const {};
+      final articleUrl = desktop['page'] as String?;
+
       return PlaceInfo(
-        photoUrl: thumb,
+        photoUrl: thumbnail,
         photoAuthor: author,
         photoLicense: license,
-        photoPageUrl: thumb == null ? null : filePage,
+        photoPageUrl: thumbnail == null ? null : filePage,
         summary: extract.isEmpty ? null : extract,
-        articleUrl: p['fullurl'] as String?,
-        articleTitle: title,
+        articleUrl: articleUrl ?? 'https://$lang.wikipedia.org/wiki/${Uri.encodeComponent(title.replaceAll(' ', '_'))}',
+        articleTitle: restTitle,
       );
     }
     return null;
