@@ -24,6 +24,174 @@ class UnavailableTransitRouter implements TransitRouter {
       throw Failure(FailureKind.notConfigured, unavailableReason, code: 'transit_unavailable');
 }
 
+/// Routeur public Transitous (MOTIS 2), sans clé. Sa couverture dépend des flux GTFS/GTFS-RT publiés par les réseaux.
+class TransitousRouter implements TransitRouter {
+  TransitousRouter({Dio? dio, String userAgent = '', this.language = 'fr'})
+      : _dio = dio ?? Dio(BaseOptions(
+          baseUrl: 'https://api.transitous.org/api',
+          connectTimeout: const Duration(seconds: 8),
+          receiveTimeout: const Duration(seconds: 25),
+          sendTimeout: const Duration(seconds: 8),
+          headers: {
+            'Accept': 'application/json',
+            'Accept-Language': language,
+            if (userAgent.trim().isNotEmpty) 'User-Agent': userAgent.trim(),
+          },
+        ));
+
+  final Dio _dio;
+  final String language;
+
+  @override
+  bool get available => true;
+
+  @override
+  String get unavailableReason => 'Le service public Transitous est momentanément indisponible.';
+
+  @override
+  Future<List<TransitItinerary>> plan(GeoPoint from, GeoPoint to, {DateTime? departAt}) async {
+    final time = (departAt ?? DateTime.now()).toUtc();
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/v6/plan',
+        queryParameters: {
+          'fromPlace': '${from.lat},${from.lon}',
+          'toPlace': '${to.lat},${to.lon}',
+          'time': time.toIso8601String(),
+          'transitModes': 'TRANSIT',
+          'directModes': 'WALK',
+          'detailedLegs': true,
+          'detailedTransfers': true,
+        },
+      );
+      final payload = response.data ?? const <String, dynamic>{};
+      final raw = payload['itineraries'];
+      if (raw is! List) {
+        final message = payload['error'] is Map
+            ? ((payload['error'] as Map)['message'] ?? (payload['error'] as Map)['error'])?.toString()
+            : null;
+        if (message != null && message.isNotEmpty) {
+          throw Failure(FailureKind.server, message, code: 'transitous_error');
+        }
+        throw const Failure(FailureKind.server, 'Réponse Transitous invalide.', code: 'transitous_invalid_response');
+      }
+
+      final legacy = <String, dynamic>{
+        'plan': {
+          'itineraries': [
+            for (final item in raw)
+              if (item is Map)
+                {
+                  'startTime': item['startTime'],
+                  'endTime': item['endTime'],
+                  'transfers': item['transfers'] ?? 0,
+                  'walkDistance': ((item['legs'] as List?) ?? const [])
+                      .whereType<Map>()
+                      .where((leg) => '${leg['mode']}'.toUpperCase() == 'WALK')
+                      .fold<num>(0, (total, leg) => total + ((leg['distance'] as num?) ?? 0)),
+                  'legs': [
+                    for (final rawLeg in (item['legs'] as List?) ?? const [])
+                      if (rawLeg is Map)
+                        _legacyLeg(Map<String, dynamic>.from(rawLeg)),
+                  ],
+                },
+          ],
+        },
+      };
+      return OtpTransitRouter._parseLegacy(legacy);
+    } on DioException catch (error) {
+      throw Failure.fromDio(error);
+    }
+  }
+
+  static Map<String, dynamic> _legacyPlace(Object? value) {
+    if (value is! Map) return const {};
+    return {
+      'name': value['name'] ?? '',
+      'lat': value['lat'],
+      'lon': value['lon'],
+      'stopId': value['stopId'],
+      'track': value['track'] ?? value['scheduledTrack'],
+      'arrival': value['arrival'],
+      'departure': value['departure'],
+      'scheduledArrival': value['scheduledArrival'],
+      'scheduledDeparture': value['scheduledDeparture'],
+      'cancelled': value['cancelled'] == true,
+    };
+  }
+
+  static Map<String, dynamic> _legacyLeg(Map<String, dynamic> leg) {
+    final geometry = leg['legGeometry'];
+    final points = geometry is Map ? geometry['points'] : null;
+    final from = _legacyPlace(leg['from']);
+    final to = _legacyPlace(leg['to']);
+    final intermediate = (leg['intermediateStops'] as List?) ?? const [];
+    return {
+      'mode': leg['mode'] ?? 'WALK',
+      'from': from,
+      'to': to,
+      'duration': leg['duration'],
+      'distance': leg['distance'],
+      'startTime': leg['startTime'],
+      'endTime': leg['endTime'],
+      'scheduledStartTime': leg['scheduledStartTime'],
+      'scheduledEndTime': leg['scheduledEndTime'],
+      'realTime': leg['realTime'] == true,
+      'cancelled': leg['cancelled'] == true || from['cancelled'] == true || to['cancelled'] == true,
+      'legGeometry': points is String ? {'points': points} : null,
+      'routeShortName': leg['routeShortName'],
+      'routeColor': leg['routeColor'],
+      'routeTextColor': leg['routeTextColor'],
+      'agencyName': leg['agencyName'],
+      'headsign': leg['headsign'],
+      'tripId': leg['tripId'],
+      'intermediateStops': [for (final stop in intermediate) if (stop is Map) _legacyPlace(stop)],
+    };
+  }
+}
+
+/// Essaie d'abord le serveur choisi par l'utilisateur, puis Transitous si ce dernier échoue ou ne renvoie aucun trajet.
+class TransitFailoverRouter implements TransitRouter {
+  TransitFailoverRouter(this.primary, this.fallback);
+
+  final TransitRouter primary;
+  final TransitRouter fallback;
+
+  @override
+  bool get available => primary.available || fallback.available;
+
+  @override
+  String get unavailableReason => fallback.unavailableReason;
+
+  @override
+  Future<List<TransitItinerary>> plan(GeoPoint from, GeoPoint to, {DateTime? departAt}) async {
+    Object? firstError;
+    if (primary.available) {
+      try {
+        final results = await primary.plan(from, to, departAt: departAt);
+        if (results.isNotEmpty) return results;
+      } catch (error) {
+        firstError = error;
+      }
+    }
+    if (fallback.available) {
+      try {
+        final results = await fallback.plan(from, to, departAt: departAt);
+        if (results.isNotEmpty) return results;
+      } catch (error) {
+        if (firstError == null) rethrow;
+        throw Failure(
+          FailureKind.server,
+          'Le fournisseur de transports principal et Transitous sont indisponibles. ${toFailure(firstError).message}',
+          code: 'transit_providers_unavailable',
+        );
+      }
+    }
+    if (firstError != null) throw firstError;
+    return const [];
+  }
+}
+
 class OtpTransitRouter implements TransitRouter {
   OtpTransitRouter(this.baseUrl, {Dio? dio})
       : _dio = dio ??
