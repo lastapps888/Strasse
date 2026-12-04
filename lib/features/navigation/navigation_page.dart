@@ -388,7 +388,8 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
               ),
             ),
             // Lecteur compact pendant le guidage : le panneau détaillé ne masque plus la carte.
-            Positioned(
+            if (music.connected && music.snapshot.track != null)
+              Positioned(
                 right: 14,
                 bottom: 244 + padding.bottom,
                 child: Column(

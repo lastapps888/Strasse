@@ -174,6 +174,15 @@ class PlaceInfoService {
 ).hasMatch(language) ? language : 'fr';
   }
 
+  static String normalizeLanguage(String value) {
+    final language = value.trim().toLowerCase().replaceAll('_', '-').split('-').first;
+    if (language.length < 2 || language.length > 3) return 'fr';
+    for (final unit in language.codeUnits) {
+      if (unit < 97 || unit > 122) return 'fr';
+    }
+    return language;
+  }
+
   final Dio _dio;
   final String language;
   final TtlCache<PlaceInfo> _cache = TtlCache(ttl: const Duration(hours: 12), maxEntries: 200);

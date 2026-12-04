@@ -59,7 +59,7 @@ Register a Mapillary application and supply its **client access token** through 
 
 ## Supabase email confirmation
 
-The app registers with the redirect URI `fr.strasse.strasse://auth-callback`. Add this exact URI to **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**. Keep the confirmation e-mail template's confirmation link as `{{ .ConfirmationURL }}`; GoTrue uses the `redirect_to` URL supplied by Strasse after the e-mail token is verified. For the reset-password e-mail template, use the same confirmation callback only if your recovery flow is configured for in-app token recovery.
+The app registers with the redirect URI `fr.strasse.strasse://auth-callback`. Add this exact URI to **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**. Keep the standard confirmation e-mail link as `{{ .ConfirmationURL }}`. If you use a custom template that constructs its own redirect link, use `{{ .RedirectTo }}` for the supplied deep-link target (not `{{ .SiteURL }}`). GoTrue validates the token before returning to Strasse. For the reset-password e-mail template, use the same confirmation callback only if your recovery flow is configured for in-app token recovery.
 
 The iOS URL scheme and Android intent filter are included in the native platform templates. When changing the application bundle ID or URI scheme, update the Supabase allow-list and both platform declarations together.
 
