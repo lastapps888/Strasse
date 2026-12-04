@@ -11,6 +11,7 @@ import 'package:strasse/core/storage/app_database.dart';
 import 'package:strasse/core/storage/preferences_store.dart';
 import 'package:strasse/core/storage/secure_store.dart';
 import 'package:strasse/data/providers/otp_client.dart';
+import 'package:strasse/features/services/provider_catalog.dart';
 import 'package:strasse/data/providers/transit_lines_client.dart';
 import 'package:strasse/data/providers/account_backend.dart';
 import 'package:strasse/data/providers/strasse_api.dart';
@@ -121,7 +122,10 @@ final routingServiceProvider = Provider<RoutingService>((ref) {
     valhalla: [
       for (final p in r.candidates(ServiceCategory.routing)) ValhallaClient(ProviderResolver.normalize(r.urlOf(p)), userAgent: r.config.userAgent),
     ],
-    transit: transitUrl.isEmpty ? const UnavailableTransitRouter() : OtpTransitRouter(transitUrl),
+    transit: TransitFailoverRouter(
+      transitUrl.isEmpty ? const UnavailableTransitRouter() : OtpTransitRouter(transitUrl),
+      TransitousRouter(userAgent: r.config.userAgent, language: ref.read(settingsProvider).language),
+    ),
     local: LocalRouter(store.graphs),
   );
 });
@@ -134,10 +138,14 @@ class TransitData {
 
 final transitDataProvider = Provider<TransitData>((ref) {
   final resolver = ref.watch(providerResolverProvider);
-  final endpoints = [
+  final endpoints = <String>{
     for (final provider in resolver.candidates(ServiceCategory.roadData))
       ProviderResolver.normalize(resolver.urlOf(provider)),
-  ];
+    // Les lignes et les arrêts restent disponibles sans configuration manuelle.
+    for (final provider in ProviderCatalog.of(ServiceCategory.roadData))
+      if (provider.adapter == 'overpass')
+        ProviderResolver.normalize(provider.baseUrl),
+  }.where((url) => url.isNotEmpty).toList(growable: false);
   return TransitData(
     lines: TransitLinesClient(endpoints, userAgent: resolver.config.userAgent),
   );
