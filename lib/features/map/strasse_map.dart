@@ -588,13 +588,17 @@ class StrasseMapController {
       properties['official_name'],
       properties['brand'],
     ];
-    final taggedValue = osmTagKey.isEmpty ? '' : '${properties[osmTagKey]}';
-    final tagLabel = osmTagKey.isEmpty ? '' : (Place.categoryLabel(osmTagKey, taggedValue) ?? '');
+    final categoryKey = osmTagKey.isNotEmpty ? osmTagKey : (cls.isNotEmpty && sub != null ? cls : '');
+    final taggedValue = osmTagKey.isNotEmpty ? '${properties[osmTagKey]}' : (sub ?? '');
+    final tagLabel = categoryKey.isEmpty
+        ? ''
+        : (Place.categoryLabel(categoryKey, taggedValue) ??
+            '${categoryKey.replaceAll('_', ' ')}: ${taggedValue.replaceAll('_', ' ')}');
     final name = nameCandidates.whereType<String>().map((value) => value.trim()).firstWhere(
           (value) => value.isNotEmpty,
-          // A category label is useful for a point only when the rendered feature carries
-          // an actual OSM key/value pair. Never turn unnamed generic areas into place cards.
-          orElse: () => geometryType == 'Point' && osmTagKey.isNotEmpty ? tagLabel : '',
+          // Class/subclass in vector tiles is enough to identify an unnamed POI point.
+          // Unnamed polygons and generic features remain non-selectable.
+          orElse: () => geometryType == 'Point' && categoryKey.isNotEmpty ? tagLabel : '',
         );
     if (name.isEmpty) return null;
 

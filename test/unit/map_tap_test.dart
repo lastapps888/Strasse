@@ -157,7 +157,7 @@ void main() {
       expect(place.name, isNotEmpty);
     });
 
-    test('does not turn polygon or unnamed features into a place sheet', () {
+    test('does not turn a generic polygon into a place sheet', () {
       final polygon = StrasseMapController.placeFromRenderedFeature({
         'sourceLayer': 'poi',
         'properties': {'name': 'Place'},
@@ -166,7 +166,12 @@ void main() {
           'coordinates': [],
         },
       });
-      final unnamed = StrasseMapController.placeFromRenderedFeature({
+
+      expect(polygon, isNull);
+    });
+
+    test('opens an unnamed vector-tile POI from its class and subclass', () {
+      final place = StrasseMapController.placeFromRenderedFeature({
         'sourceLayer': 'poi',
         'properties': {'class': 'tourism', 'subclass': 'museum'},
         'geometry': {
@@ -175,8 +180,9 @@ void main() {
         },
       });
 
-      expect(polygon, isNull);
-      expect(unnamed, isNull);
+      expect(place, isNotNull);
+      expect(place!.category, 'museum');
+      expect(place.name, isNotEmpty);
     });
   });
 }
