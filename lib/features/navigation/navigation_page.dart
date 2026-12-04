@@ -10,6 +10,7 @@ import 'package:strasse/data/providers/providers.dart';
 import 'package:strasse/domain/domain.dart';
 import 'package:strasse/features/map/strasse_map.dart';
 import 'package:strasse/features/music/music_widgets.dart';
+import 'package:strasse/features/music/music_controller.dart';
 import 'package:strasse/features/navigation/navigation_controller.dart';
 import 'package:strasse/features/navigation/speed_limits.dart';
 import 'package:strasse/features/navigation/speed_cameras.dart';
@@ -35,7 +36,8 @@ class NavigationPage extends ConsumerStatefulWidget {
 class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBindingObserver {
   late final NavArgs _args = NavArgs(route: widget.route, destination: widget.destination, via: widget.via, prefs: widget.prefs, originName: widget.originName);
   StrasseMapController? _map;
-  bool _free = false; // l'utilisateur a déplacé la carte : on ne la recentre plus automatiquement
+  bool _free = false;
+  bool _musicExpanded = false; // l'utilisateur a déplacé la carte : on ne la recentre plus automatiquement
   RouteOption? _drawnRoute;
   SpeedLimitMap _limits = SpeedLimitMap.empty;
   RouteOption? _limitsFor;
@@ -258,6 +260,7 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
+    final music = ref.watch(musicProvider);
     final forceDark = _forceDark(settings);
     final brightness = forceDark == null ? MediaQuery.platformBrightnessOf(context) : (forceDark ? Brightness.dark : Brightness.light);
     final st = ref.watch(navigationControllerProvider(_args));
@@ -384,9 +387,73 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
                 ],
               ),
             ),
-            // Mini-lecteur de musique (visible seulement si un titre est en cours).
-            if (!simple)
-              Positioned(left: 10, right: 76, bottom: 244 + padding.bottom, child: const MiniPlayer(dark: true)),
+            // Lecteur compact pendant le guidage : le panneau détaillé ne masque plus la carte.
+            if (music.connected && music.snapshot.track != null)
+              Positioned(
+                right: 14,
+                bottom: 244 + padding.bottom,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (_musicExpanded)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
+                          color: _kPanelDark,
+                          elevation: 10,
+                          borderRadius: BorderRadius.circular(20),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 250),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      music.snapshot.track!.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    color: Colors.white,
+                                    tooltip: tr('Lecture / Pause'),
+                                    onPressed: ref.read(musicProvider.notifier).togglePlay,
+                                    icon: Icon(music.snapshot.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    color: Colors.white,
+                                    tooltip: tr('Suivant'),
+                                    onPressed: ref.read(musicProvider.notifier).next,
+                                    icon: const Icon(Icons.skip_next_rounded),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Material(
+                      color: context.cs.primary,
+                      elevation: 10,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => setState(() => _musicExpanded = !_musicExpanded),
+                        child: SizedBox(
+                          width: 54,
+                          height: 54,
+                          child: Icon(_musicExpanded ? Icons.expand_less_rounded : Icons.music_note_rounded, color: context.cs.onPrimary),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             // Barre d'état en bas.
             Positioned(
               left: 10,

@@ -1,6 +1,6 @@
 {
   "name": "strasse-backend",
-  "version": "0.1.0",
+  "version": "1.0.3",
   "private": true,
   "description": "Backend de Strasse : navigation GPS gratuite, sans publicité, respectueuse de la vie privée.",
   "type": "module",

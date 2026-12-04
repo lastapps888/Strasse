@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:strasse/core/i18n/tr_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:strasse/app/theme/app_theme.dart';
@@ -31,12 +33,18 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
   List<MusicCollection> _collections = const [];
   List<MusicTrack> _tracks = const [];
   bool _loading = false;
+  int _tabIndex = 0;
+  String _customApp = '';
+  String _customUrl = '';
 
   @override
   void initState() {
     super.initState();
     _ctrl.watch();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _ctrl.init());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _loadCustomTarget();
+      await _ctrl.init();
+    });
   }
 
   @override
@@ -45,6 +53,138 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
     _ctrl.unwatch();
     _query.dispose();
     super.dispose();
+  }
+
+  static const _customAppKey = 'music.custom.app';
+  static const _customUrlKey = 'music.custom.url';
+
+  Future<void> _loadCustomTarget() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _customApp = prefs.getString(_customAppKey) ?? '';
+      _customUrl = prefs.getString(_customUrlKey) ?? '';
+    });
+  }
+
+  Future<void> _saveCustomTarget(String app, String url) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_customAppKey, app);
+    await prefs.setString(_customUrlKey, url.trim());
+    if (!mounted) return;
+    setState(() {
+      _customApp = app;
+      _customUrl = url.trim();
+    });
+  }
+
+  Future<void> _chooseCustomTarget() async {
+    var selected = _customApp.isEmpty ? 'Spotify' : _customApp;
+    final urlController = TextEditingController(text: _customUrl);
+    const apps = ['Spotify', 'Deezer', 'Apple Music', 'Amazon Music', 'Tidal', 'Qobuz', 'YouTube Music', 'URL personnalisée'];
+    final result = await showDialog<(String, String)>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Application musicale'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final app in apps)
+                  RadioListTile<String>(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(app),
+                    value: app,
+                    groupValue: selected,
+                    onChanged: (value) => setDialogState(() => selected = value ?? selected),
+                  ),
+                if (selected == 'URL personnalisée')
+                  TextField(
+                    controller: urlController,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(labelText: 'Adresse de l’application ou du site', hintText: 'https://exemple.com'),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Annuler')),
+            FilledButton(
+              onPressed: () {
+                if (selected == 'URL personnalisée' && urlController.text.trim().isEmpty) return;
+                Navigator.pop(dialogContext, (selected, urlController.text.trim()));
+              },
+              child: const Text('Enregistrer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    urlController.dispose();
+    if (result != null) {
+      await _saveCustomTarget(result.$1, result.$2);
+      if (mounted) await _launchCustomTarget();
+    }
+  }
+
+  Future<void> _launchCustomTarget() async {
+    if (_customApp.isEmpty) return _chooseCustomTarget();
+    if (_customApp == 'URL personnalisée') {
+      final raw = _customUrl.trim();
+      if (raw.isEmpty) return _chooseCustomTarget();
+      final parsed = Uri.tryParse(raw);
+      final url = parsed != null && parsed.hasScheme ? parsed : Uri.tryParse('https://$raw');
+      if (url == null || !await launchUrl(url, mode: LaunchMode.externalApplication)) {
+        if (mounted) showMessage(context, 'Impossible d’ouvrir cette adresse.');
+      }
+      return;
+    }
+
+    final (scheme, fallback) = switch (_customApp) {
+      'Spotify' => ('spotify://', 'https://open.spotify.com/'),
+      'Deezer' => ('deezer://', 'https://www.deezer.com/'),
+      'Apple Music' => ('music://', 'https://music.apple.com/'),
+      'Amazon Music' => ('amazonmusic://', 'https://music.amazon.com/'),
+      'Tidal' => ('tidal://', 'https://tidal.com/'),
+      'Qobuz' => ('qobuz://', 'https://www.qobuz.com/'),
+      'YouTube Music' => ('youtubemusic://', 'https://music.youtube.com/'),
+      _ => ('', 'https://'),
+    };
+    var opened = false;
+    if (scheme.isNotEmpty) {
+      try {
+        opened = await launchUrl(Uri.parse(scheme), mode: LaunchMode.externalApplication);
+      } catch (_) {
+        opened = false;
+      }
+    }
+    if (!opened) {
+      final ok = await launchUrl(Uri.parse(fallback), mode: LaunchMode.externalApplication);
+      if (!ok && mounted) showMessage(context, 'Impossible d’ouvrir ' + _customApp + '.');
+    }
+  }
+
+  Future<void> _selectTab(int index) async {
+    setState(() => _tabIndex = index);
+    switch (index) {
+      case 1:
+        await _selectSource(MusicSource.deezer);
+        break;
+      case 2:
+        await _selectSource(MusicSource.local);
+        break;
+      case 3:
+        if (_customApp.isEmpty) {
+          await _chooseCustomTarget();
+        } else {
+          await _launchCustomTarget();
+        }
+        break;
+      default:
+        break;
+    }
   }
 
   Future<void> _selectSource(MusicSource s) async {
@@ -194,49 +334,86 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
         padding: EdgeInsets.only(bottom: 120 + padding.bottom),
         children: [
           SizedBox(
-            height: 56,
+            height: 58,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               children: [
-                for (final s in MusicSource.values)
+                for (final entry in const [(0, 'En cours', Icons.graphic_eq_rounded), (1, 'Deezer', Icons.equalizer_rounded), (2, 'Fichiers locaux', Icons.folder_open_rounded), (3, 'Personnalisé', Icons.open_in_new_rounded)])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: Tooltip(
-                      message: tr(st.availability[s] ?? s.label),
+                    child: GestureDetector(
+                      onLongPress: entry.$1 == 3 ? _chooseCustomTarget : null,
                       child: ChoiceChip(
-                        avatar: Icon(s.icon, size: 18),
-                        label: Text(s.label),
-                        selected: st.source == s,
-                        onSelected: st.availability[s] == null || st.availability.isEmpty ? (_) => _selectSource(s) : null,
+                        avatar: Icon(entry.$3, size: 18),
+                        label: Text(entry.$2),
+                        selected: _tabIndex == entry.$1,
+                        onSelected: (_) => _selectTab(entry.$1),
                       ),
                     ),
                   ),
               ],
             ),
           ),
-          if (st.source == null)
-            const Padding(padding: EdgeInsets.all(16), child: InfoBanner(icon: Icons.library_music_outlined, message: 'Choisissez une source de musique. Spotify et Apple Music disposent de leurs intégrations officielles ; Deezer propose des extraits ; la musique locale est lue par Strasse.')),
-          if (st.unavailable != null) Padding(padding: const EdgeInsets.all(16), child: InfoBanner(icon: Icons.block_rounded, tone: BannerTone.warning, message: st.unavailable!)),
-          if (st.error != null) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: InfoBanner(icon: Icons.error_outline_rounded, tone: BannerTone.error, message: st.error!, action: st.needsLogin ? 'Se connecter' : null, onAction: st.needsLogin ? _ctrl.connect : null)),
-          if (st.source != null && st.unavailable == null && !st.connected && !st.catalogAvailable) _connectCard(context, st),
-          if (st.connected) _nowPlaying(context, st, caps!),
-          if (st.connected || st.catalogAvailable) ...[
-            if (caps!.search)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: SearchBar(controller: _query, hintText: tr('Rechercher un titre, un artiste, un album'), leading: const Icon(Icons.search_rounded), onChanged: _onQuery, elevation: const WidgetStatePropertyAll(0)),
-              ),
-            if (_results == null && caps!.browse.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Wrap(
-                  spacing: 8,
-                  children: [for (final k in caps!.browse) ChoiceChip(label: Text(k == CollectionKind.track && st.source == MusicSource.deezer ? 'Titres populaires' : k.label), selected: _kind == k, onSelected: (_) => _openKind(k))],
+          if (_tabIndex == 3) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Application personnalisée', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                      const SizedBox(height: 8),
+                      Text(_customApp == 'URL personnalisée' ? _customUrl : (_customApp.isEmpty ? 'Aucune application choisie' : _customApp)),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          FilledButton.icon(onPressed: _launchCustomTarget, icon: const Icon(Icons.open_in_new_rounded), label: const Text('Ouvrir')),
+                          OutlinedButton.icon(onPressed: _chooseCustomTarget, icon: const Icon(Icons.tune_rounded), label: const Text('Choisir')),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const Text('Appui long sur l’onglet Personnalisé pour changer rapidement d’application.'),
+                    ],
+                  ),
                 ),
               ),
-            if (_loading || st.busy) const Padding(padding: EdgeInsets.all(24), child: LoadingView()),
-            if (!_loading) ..._list(context),
+            ),
+          ] else if (_tabIndex == 0) ...[
+            if (!st.connected || st.snapshot.track == null)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: InfoBanner(icon: Icons.info_outline_rounded, message: 'Aucun titre en cours via un lecteur connecté à Strasse. iOS ne permet pas aux applications ordinaires de lire les métadonnées de lecture des autres applications.'),
+              ),
+            if (st.connected && st.snapshot.track != null && caps != null) _nowPlaying(context, st, caps),
+            if (st.error != null) Padding(padding: const EdgeInsets.all(16), child: InfoBanner(icon: Icons.error_outline_rounded, tone: BannerTone.error, message: st.error!)),
+          ] else ...[
+            if (st.source != null && st.unavailable != null)
+              Padding(padding: const EdgeInsets.all(16), child: InfoBanner(icon: Icons.block_rounded, tone: BannerTone.warning, message: st.unavailable!)),
+            if (st.error != null)
+              Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: InfoBanner(icon: Icons.error_outline_rounded, tone: BannerTone.error, message: st.error!, action: st.needsLogin ? 'Se connecter' : null, onAction: st.needsLogin ? _ctrl.connect : null)),
+            if (st.source != null && st.unavailable == null && !st.connected && !st.catalogAvailable) _connectCard(context, st),
+            if (st.connected) _nowPlaying(context, st, caps!),
+            if (st.connected || st.catalogAvailable) ...[
+              if (caps!.search)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: SearchBar(controller: _query, hintText: tr('Rechercher un titre, un artiste, un album'), leading: const Icon(Icons.search_rounded), onChanged: _onQuery, elevation: const WidgetStatePropertyAll(0)),
+                ),
+              if (_results == null && caps!.browse.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [for (final k in caps!.browse) ChoiceChip(label: Text(k == CollectionKind.track && st.source == MusicSource.deezer ? 'Titres populaires' : k.label), selected: _kind == k, onSelected: (_) => _openKind(k))],
+                  ),
+                ),
+              if (_loading || st.busy) const Padding(padding: EdgeInsets.all(24), child: LoadingView()),
+              if (!_loading) ..._list(context),
+            ],
           ],
         ],
       ),

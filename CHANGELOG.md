@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3
+- Improved map reliability, POI selection and street-level imagery fallback.
+- Set Photon as the primary text geocoder with Nominatim as a short-timeout fallback.
+- Improved public transport search and map-layer requests.
+- Reworked Music into Now Playing, Deezer, Local Files and Custom tabs.
+- Added persistent custom music-app selection and a compact navigation player.
+- Added the Supabase email-confirmation callback deep link and clearer registration errors.
+
 ## 1.0.2
 - Removed the unsupported YouTube Music integration and the local assistant feature.
 - Removed incomplete music providers that require internal or partner-only API access.

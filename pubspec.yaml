@@ -1,7 +1,7 @@
 name: strasse
 description: "Strasse : navigation GPS gratuite, sans publicité, respectueuse de la vie privée."
 publish_to: "none"
-version: 1.0.2+3
+version: 1.0.3+4
 
 environment:
   sdk: ">=3.10.0 <4.0.0"
@@ -15,6 +15,7 @@ dependencies:
 
   # État et architecture
   flutter_riverpod: ^2.5.1
+  app_links: ^7.0.0
 
   # Cartographie, position, voix
   maplibre_gl: ^0.27.1
