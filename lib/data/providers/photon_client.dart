@@ -10,8 +10,8 @@ class PhotonClient implements GeoBackend {
         _dio = dio ??
             Dio(BaseOptions(
               baseUrl: baseUrl,
-              connectTimeout: const Duration(seconds: 6),
-              receiveTimeout: const Duration(seconds: 10),
+              connectTimeout: const Duration(seconds: 3),
+              receiveTimeout: const Duration(seconds: 5),
               headers: {'Accept': 'application/json', if (userAgent.isNotEmpty) 'User-Agent': userAgent},
             ));
 
