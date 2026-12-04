@@ -282,7 +282,7 @@ const routes = {
     if (!allowKartaViewRequest(await sha256Hex(ip))) {
       return fail(429, 'Trop de recherches KartaView. Réessayez plus tard.', 'rate_limited');
     }
-    const upstreamUrl = new URL('https://api.openstreetcam.org/2.0/photo/');
+    const upstreamUrl = new URL('https://api.kartaview.org/2.0/photo/');
     upstreamUrl.search = new URLSearchParams({
       lat: String(lat),
       lng: String(lng),
@@ -294,7 +294,7 @@ const routes = {
     }).toString();
 
     try {
-      const upstream = await fetch(upstreamUrl, { headers: { Accept: 'application/json' } });
+      const upstream = await fetch(upstreamUrl, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
       const payload = await upstream.json();
       if (!upstream.ok || payload?.status?.apiCode !== 600) {
         return fail(502, 'KartaView n’a pas fourni les images proches de ce point.', 'kartaview_upstream_error');
@@ -319,7 +319,7 @@ const routes = {
     if (!allowKartaViewRequest(await sha256Hex(ip))) {
       return fail(429, 'Trop de requêtes KartaView. Réessayez plus tard.', 'rate_limited');
     }
-    const upstreamUrl = new URL('https://api.openstreetcam.org/2.0/photo/');
+    const upstreamUrl = new URL('https://api.kartaview.org/2.0/photo/');
     upstreamUrl.search = new URLSearchParams({
       sequenceId,
       page: String(page),
@@ -327,7 +327,7 @@ const routes = {
     }).toString();
 
     try {
-      const upstream = await fetch(upstreamUrl, { headers: { Accept: 'application/json' } });
+      const upstream = await fetch(upstreamUrl, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
       const payload = await upstream.json();
       if (!upstream.ok || payload?.status?.apiCode !== 600) {
         return fail(502, 'KartaView n’a pas fourni les images de cette séquence.', 'kartaview_upstream_error');
