@@ -36,8 +36,8 @@ class NavigationPage extends ConsumerStatefulWidget {
 class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBindingObserver {
   late final NavArgs _args = NavArgs(route: widget.route, destination: widget.destination, via: widget.via, prefs: widget.prefs, originName: widget.originName);
   StrasseMapController? _map;
-  bool _free = false;
-  bool _musicExpanded = false; // l'utilisateur a déplacé la carte : on ne la recentre plus automatiquement
+  bool _free = false; // l'utilisateur a déplacé la carte : on ne la recentre plus automatiquement
+  bool _musicExpanded = false;
   RouteOption? _drawnRoute;
   SpeedLimitMap _limits = SpeedLimitMap.empty;
   RouteOption? _limitsFor;
@@ -388,8 +388,7 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
               ),
             ),
             // Lecteur compact pendant le guidage : le panneau détaillé ne masque plus la carte.
-            if (music.connected && music.snapshot.track != null)
-              Positioned(
+            Positioned(
                 right: 14,
                 bottom: 244 + padding.bottom,
                 child: Column(

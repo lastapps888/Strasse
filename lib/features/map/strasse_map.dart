@@ -589,7 +589,7 @@ class StrasseMapController {
       properties['brand'],
     ];
     final taggedValue = osmTagKey.isEmpty ? '' : '${properties[osmTagKey]}';
-    final tagLabel = osmTagKey.isEmpty ? '' : Place.categoryLabel(osmTagKey, taggedValue);
+    final tagLabel = osmTagKey.isEmpty ? '' : (Place.categoryLabel(osmTagKey, taggedValue) ?? '');
     final name = nameCandidates.whereType<String>().map((value) => value.trim()).firstWhere(
           (value) => value.isNotEmpty,
           orElse: () => tagLabel.isNotEmpty ? tagLabel : (sub ?? cls),
