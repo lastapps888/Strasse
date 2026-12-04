@@ -16,7 +16,6 @@ import 'package:strasse/features/map/map_provider_health_check.dart';
 import 'package:strasse/features/map/poi_badges.dart';
 import 'package:strasse/features/services/provider_models.dart';
 import 'package:strasse/features/services/provider_resolver.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:strasse/features/settings/settings_model.dart';
 
 /// Épingle affichée sur la carte (destination, étape, résultat de recherche…).
@@ -491,6 +490,7 @@ class StrasseMapController {
     'man_made',
     'emergency',
     'place',
+    'building',
   };
 
   static const Set<String> _renderedPoiAreaClasses = {
@@ -510,6 +510,7 @@ class StrasseMapController {
     'cemetery',
     'reservoir',
     'marina',
+    'building',
   };
 
   /// Converts a named rendered point or area into a Strasse place.
@@ -538,8 +539,17 @@ class StrasseMapController {
         layerName.contains('landcover') ||
         layerName.contains('natural') ||
         layerName.contains('leisure') ||
-        layerName.contains('historic');
-    if (!isPoiLayer && !_renderedPoiClasses.contains(cls)) return null;
+        layerName.contains('historic') ||
+        layerName.contains('building');
+    final osmTagKey = const [
+      'amenity', 'shop', 'tourism', 'leisure', 'historic', 'healthcare',
+      'office', 'craft', 'club', 'sport', 'railway', 'public_transport',
+      'aeroway', 'natural', 'man_made', 'emergency', 'place', 'building',
+    ].firstWhere(
+      (key) => properties[key] is String && (properties[key] as String).trim().isNotEmpty,
+      orElse: () => '',
+    );
+    if (!isPoiLayer && !_renderedPoiClasses.contains(cls) && osmTagKey.isEmpty) return null;
 
     final geometryType = geometry['type'];
     double lat;
@@ -552,11 +562,13 @@ class StrasseMapController {
     } else if (geometryType == 'Polygon' || geometryType == 'MultiPolygon') {
       final isNamedArea = _renderedPoiAreaClasses.contains(normalizedSub) ||
           _renderedPoiAreaClasses.contains(cls) ||
-          {'leisure', 'natural', 'historic', 'landuse', 'landcover', 'waterway'}.contains(cls) ||
+          {'leisure', 'natural', 'historic', 'landuse', 'landcover', 'waterway', 'building'}.contains(cls) ||
+          osmTagKey == 'building' ||
           layerName.contains('park') ||
           layerName.contains('water') ||
           layerName.contains('landuse') ||
-          layerName.contains('landcover');
+          layerName.contains('landcover') ||
+          layerName.contains('building');
       if (!isNamedArea || tappedPoint == null) return null;
       lat = tappedPoint.lat;
       lon = tappedPoint.lon;
@@ -570,6 +582,7 @@ class StrasseMapController {
       properties['name:fr'],
       properties['name'],
       properties['name:en'],
+      properties['name:latin'],
       properties['name:de'],
       properties['official_name'],
       properties['brand'],
@@ -583,7 +596,7 @@ class StrasseMapController {
       id: 'map:$stableId',
       name: name,
       point: GeoPoint(lat, lon),
-      category: sub ?? (cls.isEmpty ? null : cls),
+      category: sub ?? (osmTagKey.isNotEmpty ? '${properties[osmTagKey]}' : (cls.isEmpty ? null : cls)),
       source: 'map',
     );
   }
@@ -594,7 +607,7 @@ class StrasseMapController {
     final c = _c;
     if (c == null) return null;
     try {
-      final rect = Rect.fromCenter(center: Offset(screen.x, screen.y), width: 36, height: 36);
+      final rect = Rect.fromCenter(center: Offset(screen.x, screen.y), width: 48, height: 48);
       final layerIds = (await c.getLayerIds()).whereType<String>().toList(growable: false);
       if (layerIds.isEmpty) return null;
       final found = await c.queryRenderedFeaturesInRect(rect, layerIds, null);
@@ -969,6 +982,9 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
     userAgent: ref.read(appConfigProvider).userAgent,
   );
   Timer? _mapHealthTimer;
+  Timer? _styleRetryTimer;
+  int _styleRetryCount = 0;
+  int _mapWidgetKey = 0;
   ServiceProvider? _activeTilesProvider;
   bool _checkingMapProvider = false;
   bool _mapProviderUnavailable = false;
@@ -989,6 +1005,7 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
   @override
   void dispose() {
     _mapHealthTimer?.cancel();
+    _styleRetryTimer?.cancel();
     _mapHealthCheck.close();
     _controller.detach();
     super.dispose();
@@ -1047,6 +1064,34 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
     } finally {
       _checkingMapProvider = false;
     }
+  }
+
+  void _scheduleStyleRetry() {
+    _styleRetryTimer?.cancel();
+    _styleRetryTimer = Timer(const Duration(seconds: 15), () {
+      if (mounted) _retryStyleProvider();
+    });
+  }
+
+  void _retryStyleProvider() {
+    if (!mounted) return;
+    final resolver = ref.read(providerResolverProvider);
+    final candidates = resolver.mapCandidates();
+    if (candidates.isEmpty) return;
+    final current = _activeTilesProvider ?? resolver.selected(ServiceCategory.tiles);
+    final currentIndex = candidates.indexWhere((provider) => provider.id == current.id);
+    final nextIndex = candidates.length > 1
+        ? (currentIndex < 0 ? 0 : (currentIndex + 1) % candidates.length)
+        : 0;
+    setState(() {
+      _activeTilesProvider = candidates[nextIndex];
+      _mapProviderUnavailable = _styleRetryCount + 1 >= candidates.length;
+      _styleRetryCount++;
+      _style = '';
+      _styleKey = '';
+      _mapWidgetKey++;
+    });
+    _scheduleStyleRetry();
   }
 
   String _buildStyle(BuildContext context) {
@@ -1128,13 +1173,18 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
     return Stack(
       children: [
         ml.MapLibreMap(
+          key: ValueKey<int>(_mapWidgetKey),
           styleString: style,
           initialCameraPosition: ml.CameraPosition(target: _ll(target), zoom: zoom),
           onMapCreated: (c) {
             _controller.attach(c);
             widget.onReady(_controller);
+            _scheduleStyleRetry();
           },
           onStyleLoadedCallback: () {
+            _styleRetryTimer?.cancel();
+            _styleRetryCount = 0;
+            _mapProviderUnavailable = false;
             final currentResolver = ref.read(providerResolverProvider);
             final source = currentResolver.mapSource(provider: _activeTilesProvider ?? currentResolver.selected(ServiceCategory.tiles));
             _controller.setExternalSatelliteEnabled(source.styleUrl != null && ref.read(settingsProvider).showSatellite);
@@ -1248,57 +1298,6 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
               ),
             ),
           ),
-        // Les crédits obligatoires restent disponibles, mais prennent désormais la place d'une simple icône.
-        Positioned(
-          left: 8,
-          bottom: widget.attributionBottomPadding,
-          child: Material(
-            color: cs.surface.withOpacity(0.92),
-            shape: const CircleBorder(),
-            elevation: 2,
-            child: IconButton(
-              tooltip: 'Sources et crédits cartographiques',
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.info_outline_rounded, size: 20),
-              onPressed: () => showModalBottomSheet<void>(
-                context: context,
-                showDragHandle: true,
-                builder: (sheetContext) => SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Sources et crédits cartographiques', style: Theme.of(sheetContext).textTheme.titleLarge),
-                        const SizedBox(height: 12),
-                        SelectableText(AppConfig.osmAttribution),
-                        if (config.tilesAttribution.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          SelectableText(config.tilesAttribution),
-                        ],
-                        if (settings.showSatellite) ...[
-                          const SizedBox(height: 8),
-                          const Text('EOxCloudless · EOX IT Services GmbH · données Copernicus Sentinel-2 (2016–2017).'),
-                          const SizedBox(height: 6),
-                          const Text('Orthophotographies © IGN · Licence Ouverte.'),
-                        ],
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            onPressed: () => launchUrl(Uri.parse(AppConfig.osmCopyrightUrl), mode: LaunchMode.externalApplication),
-                            icon: const Icon(Icons.open_in_new_rounded),
-                            label: const Text('Crédits OpenStreetMap'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }
