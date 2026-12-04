@@ -220,7 +220,7 @@ test('KartaView nearby validates coordinates and proxies its public imagery API'
     assert.ok(json.result.data[0].imageProcUrl.startsWith('https://cdn.kartaview.org/pr:sharp/'));
     const nearbyImageToken = json.result.data[0].imageProcUrl.split('/').pop();
     assert.equal(Buffer.from(nearbyImageToken, 'base64url').toString('utf8'), 'https://storage13.openstreetcam.org/photo-1.jpg');
-    assert.equal(requestUrl.hostname, 'api.openstreetcam.org');
+    assert.equal(requestUrl.hostname, 'api.kartaview.org');
     assert.equal(requestUrl.pathname, '/2.0/photo/');
     assert.equal(requestUrl.searchParams.get('lat'), '48.85');
     assert.equal(requestUrl.searchParams.get('lng'), '2.35');
