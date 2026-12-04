@@ -11,8 +11,8 @@ import 'package:strasse/features/services/provider_resolver.dart';
 
 /// Recherche d'adresses : choisit le fournisseur adapté à chaque type de requête et bascule en cas de panne.
 ///
-/// - Suggestions pendant la saisie : Photon (ou toute instance autorisant l'autocomplétion). Jamais le Nominatim public.
-/// - Recherche validée et recherche par catégorie : Nominatim, Photon en secours.
+/// - Suggestions et recherche validée : Photon en premier, Nominatim en secours si Photon échoue ou ne trouve rien.
+/// - Recherche par catégorie et géocodage inverse : Nominatim peut rester prioritaire lorsqu'une requête structurée est nécessaire.
 /// - Géocodage inverse : Nominatim (1 requête/s, mis en cache), Photon en secours.
 class GeocodingService {
   GeocodingService._(this._suggest, this._search, this._reverse);
@@ -78,7 +78,7 @@ class GeocodingService {
     }
 
     final suggest = [for (final e in chain(ServiceCategory.geocoding, preferPhoton: true)) if (e.$2.allowsAutocomplete) e];
-    final search = chain(ServiceCategory.geocoding, preferPhoton: false);
+    final search = chain(ServiceCategory.geocoding, preferPhoton: true);
     final reverse = chain(ServiceCategory.reverse, preferPhoton: false);
     return GeocodingService._(suggest, search, reverse);
   }
@@ -125,12 +125,21 @@ class GeocodingService {
     if (q.isEmpty) return const [];
     var merged = <Place>[];
     Object? firstError;
-    try {
-      merged = await FailoverRunner.run([for (final e in chain) e.$1], (i) => call(chain[i].$2, q), retryClientErrors: true);
-    } catch (e) {
-      if (e is DioException && CancelToken.isCancel(e)) rethrow;
-      if (e is Failure && e.code == 'cancelled') rethrow;
-      firstError = e;
+
+    // Un résultat vide est aussi un échec fonctionnel du fournisseur principal :
+    // on passe alors explicitement au fournisseur suivant (Photon -> Nominatim).
+    for (final entry in chain) {
+      try {
+        final found = await call(entry.$2, q);
+        if (found.isNotEmpty) {
+          merged = found;
+          break;
+        }
+      } catch (e) {
+        if (e is DioException && CancelToken.isCancel(e)) rethrow;
+        if (e is Failure && e.code == 'cancelled') rethrow;
+        firstError ??= e;
+      }
     }
     var ranked = SearchRanking.rank(q, merged, near: near);
     if (ranked.isNotEmpty && SearchRanking.score(q, ranked.first, near: null) >= _goodEnough) {
