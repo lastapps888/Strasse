@@ -115,6 +115,67 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     _debounce = Timer(const Duration(milliseconds: 380), () => _run(q));
   }
 
+  Future<List<Place>> _transitMatches(
+    String query, {
+    required GeoPoint? near,
+    required GeoBounds? viewport,
+    required CancelToken cancel,
+  }) async {
+    final centre = near ?? viewport?.center;
+    if (centre == null) return const [];
+    final bounds = viewport != null && viewport.latSpan <= 0.15 && viewport.lonSpan <= 0.15
+        ? viewport
+        : GeoBounds.around(centre, 4000);
+    final client = ref.read(transitDataProvider).lines;
+    try {
+      final results = await Future.wait([
+        client.linesIn(bounds, cancel: cancel),
+        client.stopsIn(bounds, cancel: cancel),
+      ]).timeout(const Duration(seconds: 9));
+      if (cancel.isCancelled) return const [];
+      final q = foldText(query);
+      final output = <Place>[];
+      for (final line in results[0] as List<TransitLine>) {
+        final searchable = foldText([
+          line.ref, line.name ?? '', line.from ?? '', line.to ?? '',
+          line.operator ?? '', transitModeLabel(line.mode),
+        ].join(' '));
+        if (!searchable.contains(q) && !q.split(' ').every(searchable.contains)) continue;
+        final shape = line.shapes.firstWhere((s) => s.isNotEmpty, orElse: () => const <GeoPoint>[]);
+        if (shape.isEmpty) continue;
+        final centrePoint = shape[shape.length ~/ 2];
+        output.add(Place(
+          id: 'transit:line:${line.id}',
+          name: line.title.isEmpty ? (line.name ?? 'Ligne de transport') : line.title,
+          point: centrePoint,
+          address: [
+            transitModeLabel(line.mode),
+            if (line.from?.isNotEmpty == true && line.to?.isNotEmpty == true) '${line.from} → ${line.to}',
+            if (line.operator?.isNotEmpty == true) line.operator!,
+          ].join(' · '),
+          category: 'Ligne ${transitModeLabel(line.mode)}',
+          description: line.name,
+          source: 'map',
+        ));
+      }
+      for (final stop in results[1] as List<TransitStop>) {
+        final searchable = foldText('${stop.name} ${stop.modes.map(transitModeLabel).join(' ')}');
+        if (!searchable.contains(q)) continue;
+        output.add(Place(
+          id: stop.id,
+          name: stop.name,
+          point: stop.point,
+          category: stop.modes.isEmpty ? 'Arrêt de transport' : stop.modes.map(transitModeLabel).toSet().join(' · '),
+          source: 'map',
+        ));
+      }
+      return output;
+    } catch (_) {
+      // La recherche d'adresses reste utilisable même si une instance Overpass est indisponible.
+      return const [];
+    }
+  }
+
   Future<void> _run(String q, {bool submitted = false}) async {
     _cancel?.cancel();
     final token = _cancel = CancelToken();
@@ -125,9 +186,16 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       final res = submitted || !geocoder.supportsSuggestions
           ? await geocoder.search(q, near: near, bounds: viewport, bounded: viewport != null, cancel: token)
           : await geocoder.suggest(q, near: near, cancel: token);
+      final transit = submitted
+          ? await _transitMatches(q, near: near, viewport: viewport, cancel: token)
+          : const <Place>[];
       if (!mounted || token.isCancelled) return;
+      final combined = <String, Place>{};
+      for (final place in [...res, ...transit]) {
+        combined.putIfAbsent(place.id, () => place);
+      }
       setState(() {
-        _remote = res;
+        _remote = combined.values.toList(growable: false);
         _loading = false;
         _error = null;
         _lastQuery = q;
