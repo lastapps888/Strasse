@@ -1205,7 +1205,6 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
         ml.MapLibreMap(
           key: ValueKey<int>(_mapWidgetKey),
           styleString: style,
-          attributionEnabled: false,
           initialCameraPosition: ml.CameraPosition(target: _ll(target), zoom: zoom),
           onMapCreated: (c) {
             _controller.attach(c);

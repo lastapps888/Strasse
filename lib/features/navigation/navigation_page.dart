@@ -260,7 +260,6 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
-    final music = ref.watch(musicProvider);
     final forceDark = _forceDark(settings);
     final brightness = forceDark == null ? MediaQuery.platformBrightnessOf(context) : (forceDark ? Brightness.dark : Brightness.light);
     final st = ref.watch(navigationControllerProvider(_args));
@@ -275,6 +274,7 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
   }
 
   Widget _scaffold(BuildContext context, AppSettings settings, NavState st, bool? forceDark) {
+    final music = ref.watch(musicProvider);
     final cs = context.cs;
     final units = settings.units;
     final padding = MediaQuery.paddingOf(context);

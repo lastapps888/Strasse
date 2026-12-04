@@ -48,14 +48,15 @@ ProviderResolver _resolver({Map<String, String> selections = const {}, bool auto
 void main() {
   group('Map provider health check', () {
     test('accepts a usable MapLibre style document', () async {
-      final adapter = _MapResponseAdapter('{"version":8,"sources":{"osm":{"type":"vector","url":"https://tiles.example/data.json"}},"layers":[{"id":"background","type":"background"}]}');
+      final adapter = _MapResponseAdapter('{"version":8,"sources":{"osm":{"type":"vector","tiles":["https://tiles.example/{z}/{x}/{y}.pbf"]}},"layers":[{"id":"background","type":"background"}]}');
       final dio = Dio(BaseOptions(validateStatus: (_) => true))..httpClientAdapter = adapter;
       final resolver = _resolver();
       final provider = resolver.all(ServiceCategory.tiles).singleWhere((p) => p.id == 'versatiles-demo');
       final checker = MapProviderHealthCheck(userAgent: 'Strasse/test', dio: dio);
 
       expect(await checker.isHealthy(provider, resolver), isTrue);
-      expect(adapter.requests.single.uri.toString(), provider.baseUrl);
+      expect(adapter.requests.first.uri.toString(), provider.baseUrl);
+      expect(adapter.requests.length, greaterThanOrEqualTo(2));
       checker.close();
     });
 
