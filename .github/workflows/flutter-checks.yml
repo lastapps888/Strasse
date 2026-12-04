@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: flutter-checks-${{ github.ref }}
+  group: flutter-checks-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 permissions:
