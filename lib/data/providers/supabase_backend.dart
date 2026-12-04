@@ -24,9 +24,16 @@ class SupabaseBackend implements AccountBackend {
     _dio = dio ?? Dio(options);
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (o, handler) {
-        final isAuthCall = o.path.startsWith('/auth/v1/token') || o.path.startsWith('/auth/v1/signup') || o.path.startsWith('/auth/v1/recover');
+        final isAuthCall = o.path.startsWith('/auth/v1/token') ||
+            o.path.startsWith('/auth/v1/signup') ||
+            o.path.startsWith('/auth/v1/recover') ||
+            o.path.startsWith('/auth/v1/verify') ||
+            o.path.startsWith('/auth/v1/user');
+        final explicitAuthorization = o.headers['Authorization'];
         final token = secure.accessToken;
-        if (!isAuthCall && token != null && token.isNotEmpty) {
+        if (explicitAuthorization is String && explicitAuthorization.isNotEmpty) {
+          // Un jeton fourni explicitement est utilisé pour lire la session créée depuis le lien e-mail.
+        } else if (!isAuthCall && token != null && token.isNotEmpty) {
           o.headers['Authorization'] = 'Bearer $token';
         } else {
           // Les clés sb_publishable_ ne sont pas des JWT : elles restent exclusivement dans l'en-tête apikey.
@@ -144,7 +151,11 @@ class SupabaseBackend implements AccountBackend {
 
   @override
   Future<String> register(String email, String password) => _guard(() async {
-        final r = await _dio.post('/auth/v1/signup', data: {'email': email, 'password': password});
+        final r = await _dio.post(
+          '/auth/v1/signup',
+          queryParameters: {'redirect_to': 'fr.strasse.strasse://auth-callback'},
+          data: {'email': email, 'password': password},
+        );
         final d = r.data as Map;
         if (d['access_token'] is String && d['refresh_token'] is String) {
           return _save(d, email);
@@ -156,6 +167,65 @@ class SupabaseBackend implements AccountBackend {
   Future<String> login(String email, String password) => _guard(() async {
         final r = await _dio.post('/auth/v1/token', queryParameters: {'grant_type': 'password'}, data: {'email': email, 'password': password});
         return _save(r.data as Map, email);
+      });
+
+  /// Termine la confirmation e-mail Supabase après le retour de l'URL de redirection native.
+  /// Accepte le format implicite (access_token/refresh_token) et le format token_hash de GoTrue.
+  Future<String> handleEmailConfirmation(Uri uri) => _guard(() async {
+        final parameters = <String, String>{...uri.queryParameters};
+        if (uri.fragment.isNotEmpty) {
+          try {
+            parameters.addAll(Uri.splitQueryString(uri.fragment));
+          } on FormatException {
+            throw const Failure(FailureKind.client, 'Le lien de confirmation est invalide.', code: 'invalid_auth_link');
+          }
+        }
+
+        final error = parameters['error_description'] ?? parameters['error'];
+        if (error != null && error.trim().isNotEmpty) {
+          throw Failure(FailureKind.client, error.replaceAll('+', ' '), code: parameters['error_code'] ?? 'auth_link_rejected');
+        }
+
+        Map<dynamic, dynamic> session;
+        final tokenHash = parameters['token_hash'];
+        if (tokenHash != null && tokenHash.isNotEmpty) {
+          final type = parameters['type'] ?? 'signup';
+          final response = await _dio.post(
+            '/auth/v1/verify',
+            data: {'token_hash': tokenHash, 'type': type},
+          );
+          if (response.data is! Map) {
+            throw const Failure(FailureKind.server, 'Supabase n’a pas renvoyé de session après confirmation.', code: 'confirmation_session_missing');
+          }
+          session = response.data as Map;
+        } else {
+          final access = parameters['access_token'];
+          final refresh = parameters['refresh_token'];
+          if (access == null || access.isEmpty || refresh == null || refresh.isEmpty) {
+            throw const Failure(FailureKind.client, 'Le lien est incomplet ou a expiré. Demandez un nouveau message de confirmation.', code: 'invalid_auth_link');
+          }
+          final userResponse = await _dio.get(
+            '/auth/v1/user',
+            options: Options(headers: {'Authorization': 'Bearer $access'}),
+          );
+          session = {
+            'access_token': access,
+            'refresh_token': refresh,
+            'user': userResponse.data,
+          };
+        }
+
+        final accessToken = session['access_token'];
+        final refreshToken = session['refresh_token'];
+        if (accessToken is! String || accessToken.isEmpty || refreshToken is! String || refreshToken.isEmpty) {
+          throw const Failure(FailureKind.server, 'La confirmation a réussi, mais Supabase n’a pas renvoyé les jetons de session.', code: 'confirmation_session_missing');
+        }
+        final user = session['user'];
+        final email = user is Map ? user['email'] as String? : null;
+        if (email == null || email.isEmpty) {
+          throw const Failure(FailureKind.server, 'La confirmation ne contient pas d’adresse e-mail.', code: 'confirmation_email_missing');
+        }
+        return _save(session, email);
       });
 
   Future<String> _save(Map d, String fallbackEmail) async {
@@ -179,7 +249,11 @@ class SupabaseBackend implements AccountBackend {
 
   @override
   Future<void> resetPassword(String email) => _guard(() async {
-        await _dio.post('/auth/v1/recover', data: {'email': email});
+        await _dio.post(
+          '/auth/v1/recover',
+          queryParameters: {'redirect_to': 'fr.strasse.strasse://auth-callback'},
+          data: {'email': email},
+        );
       });
 
   @override

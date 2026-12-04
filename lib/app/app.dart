@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:app_links/app_links.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:strasse/core/i18n/tr_text.dart';
@@ -26,13 +27,26 @@ class StrasseApp extends ConsumerStatefulWidget {
 
 class _StrasseAppState extends ConsumerState<StrasseApp> {
   StreamSubscription<Uri>? _widgetLaunches;
+  StreamSubscription<Uri>? _authLinks;
+  final AppLinks _appLinks = AppLinks();
+  String? _lastAuthLink;
 
   @override
   void initState() {
     super.initState();
     _widgetLaunches = NavigationWidgetSync.launches.listen(_handleWidgetLaunch);
+    _authLinks = _appLinks.uriLinkStream.listen(
+      _handleAuthLink,
+      onError: (_) {},
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      try {
+        final initialLink = await _appLinks.getInitialLink();
+        if (initialLink != null) await _handleAuthLink(initialLink);
+      } catch (_) {
+        // Un lien initial mal formé ne doit pas bloquer le démarrage de l'application.
+      }
       // Vérifie que les cartes téléchargées existent toujours (le système peut avoir vidé le cache).
       final offline = ref.read(offlineManagerProvider.notifier);
       await offline.load();
@@ -68,9 +82,18 @@ class _StrasseAppState extends ConsumerState<StrasseApp> {
     ref.read(homeWidgetSearchRequestProvider.notifier).state++;
   }
 
+  Future<void> _handleAuthLink(Uri uri) async {
+    if (uri.scheme.toLowerCase() != 'fr.strasse.strasse' || uri.host != 'auth-callback' || !mounted) return;
+    final value = uri.toString();
+    if (_lastAuthLink == value) return;
+    _lastAuthLink = value;
+    await ref.read(authProvider.notifier).handleSupabaseCallback(uri);
+  }
+
   @override
   void dispose() {
     _widgetLaunches?.cancel();
+    _authLinks?.cancel();
     super.dispose();
   }
 

@@ -6,6 +6,7 @@ import 'package:strasse/core/storage/preferences_store.dart';
 import 'package:strasse/core/storage/secure_store.dart';
 import 'package:strasse/data/providers/account_backend.dart';
 import 'package:strasse/data/providers/strasse_cloud_backend.dart';
+import 'package:strasse/data/providers/supabase_backend.dart';
 import 'package:strasse/features/notifications/notifications_service.dart';
 import 'package:strasse/features/settings/settings_model.dart';
 import 'package:strasse/features/sync/sync_service.dart';
@@ -53,6 +54,20 @@ class AuthController extends StateNotifier<AuthState> {
 
   Future<void> register(String email, String password) => _auth(() => api.register(email, password));
   Future<void> login(String email, String password) => _auth(() => api.login(email, password));
+
+  /// Valide le lien e-mail ouvert par le schéma natif Strasse après l'inscription Supabase.
+  Future<void> handleSupabaseCallback(Uri uri) async {
+    if (api is! SupabaseBackend) return;
+    state = state.copyWith(busy: true, clearError: true);
+    try {
+      final email = await (api as SupabaseBackend).handleEmailConfirmation(uri);
+      state = state.copyWith(email: email, busy: false);
+      await syncNow(silent: true);
+    } catch (e) {
+      state = state.copyWith(busy: false, error: toFailure(e).message);
+    }
+  }
+
 
   /// Mot de passe oublié : rouvre les données avec la clé de récupération et définit un nouveau mot de passe.
   Future<void> recover(String email, String recoveryKey, String newPassword) {

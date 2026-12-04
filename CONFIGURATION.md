@@ -57,6 +57,21 @@ Register a Mapillary application and supply its **client access token** through 
 
 `STRASSE_OTP_URL` must point to the base URL of an OpenTripPlanner 2 server built with a valid GTFS feed and OpenStreetMap street data. Strasse sends requests to its GraphQL GTFS endpoint at `/otp/gtfs/v1` using `planConnection`. An old REST `/otp/routers/default/plan` endpoint is attempted only when the GraphQL endpoint is missing and the legacy API is still enabled. There is no universal public OpenTripPlanner server. French open GTFS and GTFS-Realtime feeds are indexed on [transport.data.gouv.fr](https://transport.data.gouv.fr/). Real-time information is available only when the operator publishes it. The map's public transport lines and stops are read directly from OpenStreetMap.
 
+## Supabase email confirmation
+
+The app registers with the redirect URI `fr.strasse.strasse://auth-callback`. Add this exact URI to **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**. Keep the confirmation e-mail template's confirmation link as `{{ .ConfirmationURL }}`; GoTrue uses the `redirect_to` URL supplied by Strasse after the e-mail token is verified. For the reset-password e-mail template, use the same confirmation callback only if your recovery flow is configured for in-app token recovery.
+
+The iOS URL scheme and Android intent filter are included in the native platform templates. When changing the application bundle ID or URI scheme, update the Supabase allow-list and both platform declarations together.
+
+## Feedback e-mail delivery
+
+The feedback screen sends to the Strasse Cloudflare Worker. The Worker returns success only after Cloudflare Email Service or Resend accepts the message. Configure these Worker secrets in the Cloudflare account (never in Git):
+```sh
+npx wrangler secret put FEEDBACK_TO
+npx wrangler secret put FEEDBACK_FROM
+```
+`FEEDBACK_FROM` must use a sender domain authorized by Cloudflare Email Sending. Alternatively, configure `RESEND_API_KEY` and an authorized sender. Deploy the Worker after changing its configuration. If these secrets or the provider authorization are missing, the endpoint deliberately returns an error rather than showing a false success.
+
 ## Backend
 Variables in `backend/.env.example` (secrets to be generated, `DATABASE_URL`, `REDIS_URL`, `ADMIN_TOKEN`, `TRAFFIC_PROVIDER`, `TOMTOM_API_KEY`, `SYNC_ENCRYPTION_KEY`, CORS). If no traffic provider is configured, no traffic data will be displayed (no data is fabricated).
 
