@@ -662,6 +662,7 @@ class _LayersSheet extends ConsumerWidget {
                   const Text('© Contributeurs OpenStreetMap'),
                   if (config.tilesAttribution.trim().isNotEmpty) Text(config.tilesAttribution.trim()),
                   if (s.showSatellite) const Text('Imagerie : Copernicus Sentinel-2 · EOX et orthophotographies IGN (Licence Ouverte).'),
+                  const Text('Données de transports en commun : OpenStreetMap · Transitous'),
                 ],
               ),
               trailing: const Icon(Icons.open_in_new_rounded, size: 18),
