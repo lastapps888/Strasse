@@ -89,6 +89,42 @@ void main() {
       expect(woodland, isNull);
     });
 
+    test('opens named buildings and any supported OSM tag', () {
+      final building = StrasseMapController.placeFromRenderedFeature({
+        'id': 1122,
+        'sourceLayer': 'building',
+        'properties': {
+          'name': 'Hôtel de Ville',
+          'building': 'civic',
+          'class': 'building',
+        },
+        'geometry': {
+          'type': 'Polygon',
+          'coordinates': [],
+        },
+      }, tappedPoint: const GeoPoint(45.767, 4.834));
+
+      final school = StrasseMapController.placeFromRenderedFeature({
+        'id': 1123,
+        'sourceLayer': 'poi',
+        'properties': {
+          'name': 'École exemple',
+          'amenity': 'school',
+        },
+        'geometry': {
+          'type': 'Point',
+          'coordinates': [4.834, 45.767],
+        },
+      });
+
+      expect(building, isNotNull);
+      expect(building!.name, 'Hôtel de Ville');
+      expect(building.category, 'civic');
+      expect(school, isNotNull);
+      expect(school!.name, 'École exemple');
+      expect(school.category, 'school');
+    });
+
     test('does not turn a road into a place sheet', () {
       final place = StrasseMapController.placeFromRenderedFeature({
         'sourceLayer': 'transportation',
