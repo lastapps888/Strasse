@@ -751,15 +751,12 @@ class StrasseMapController {
           final symbol = await c.addSymbol(ml.SymbolOptions(
             geometry: _ll(p.point),
             textField: label,
-            textFont: const ['Noto Sans Regular'],
             textSize: 10,
             textColor: hex(p.color),
             textHaloColor: '#FFFFFF',
             textHaloWidth: 1.5,
-            textOffset: const [0, 1.1],
+            textOffset: const Offset(0, 1.1),
             textAnchor: 'top',
-            textAllowOverlap: false,
-            textIgnorePlacement: false,
           ));
           _symbolToPin[symbol.id] = p;
         } catch (_) {
@@ -1272,8 +1269,6 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
       final source = resolver.mapSource(provider: _activeTilesProvider ?? resolver.selected(ServiceCategory.tiles));
       _controller.setExternalSatelliteEnabled(source.styleUrl != null && next.showSatellite);
     });
-    final config = ref.watch(appConfigProvider);
-    final settings = ref.watch(settingsProvider);
     final resolver = ref.watch(providerResolverProvider);
     final effectiveSource = resolver.mapSource(provider: _activeTilesProvider ?? resolver.selected(ServiceCategory.tiles));
     final style = _buildStyle(context);
