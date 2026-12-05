@@ -226,8 +226,9 @@ class MusicController extends StateNotifier<MusicState> {
   void _startTimer() {
     _timer?.cancel();
     if (_watchers == 0) return;
-    final fast = state.source == MusicSource.deezer || state.source == MusicSource.local || state.source == MusicSource.system;
-    _timer = Timer.periodic(fast ? const Duration(milliseconds: 500) : const Duration(seconds: 2), (_) => refresh());
+    final fast = state.source == MusicSource.deezer || state.source == MusicSource.local;
+    final interval = state.source == MusicSource.system ? const Duration(seconds: 1) : fast ? const Duration(milliseconds: 500) : const Duration(seconds: 2);
+    _timer = Timer.periodic(interval, (_) => refresh());
   }
 
   Future<void> refresh() async {
@@ -263,7 +264,7 @@ class MusicController extends StateNotifier<MusicState> {
     await refresh();
   }
 
-  Future<void> togglePlay() => _command((b) => state.snapshot.playing ? b.pause() : b.play());
+  Future<void> togglePlay() => _command((b) => b is SystemMediaBackend ? b.togglePlayPause() : (state.snapshot.playing ? b.pause() : b.play()));
   Future<void> next() => _command((b) => b.next());
   Future<void> previous() => _command((b) => b.previous());
   Future<void> seek(int ms) => _command((b) => b.seek(ms));
