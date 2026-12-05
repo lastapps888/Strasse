@@ -103,6 +103,9 @@ class SystemMediaBackend implements MusicBackend {
   }
 
   @override
+  Future<void> togglePlayPause() => _call<bool>('playPause');
+
+  @override
   Future<void> play() => _call<bool>('play');
 
   @override
