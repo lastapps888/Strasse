@@ -251,6 +251,13 @@ class MainActivity : AudioServiceActivity() {
         val controller = activeMediaController()
         if (controller != null) {
             when (action) {
+                "playPause" -> {
+                    if (controller.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) {
+                        controller.transportControls.pause()
+                    } else {
+                        controller.transportControls.play()
+                    }
+                }
                 "play" -> controller.transportControls.play()
                 "pause" -> controller.transportControls.pause()
                 "next" -> controller.transportControls.skipToNext()
