@@ -35,10 +35,10 @@ class TransitLinesClient {
   static String buildQuery(GeoBounds b, {required bool withBuses, int limit = 240}) {
     final box = '${b.south.toStringAsFixed(5)},${b.west.toStringAsFixed(5)},${b.north.toStringAsFixed(5)},${b.east.toStringAsFixed(5)}';
     final modes = withBuses ? '$_heavy|bus|trolleybus' : _heavy;
-    return '[out:json][timeout:16];'
+    return '[out:json][timeout:25];'
         '(relation["type"="route"]["route"~"^($modes)\$"]($box);'
         'way["aerialway"~"^(cable_car|gondola|mixed_lift|funicular)\$"]($box););'
-        'out geom tags $limit;';
+        'out body geom qt;';
   }
 
   Future<List<TransitLine>> linesIn(GeoBounds b, {CancelToken? cancel}) async {
@@ -78,7 +78,7 @@ class TransitLinesClient {
       'nwr["public_transport"~"^(platform|stop_position)\$"]["name"]',
       'nwr["railway"~"^(station|halt|platform|tram_stop|subway_entrance)\$"]["name"]',
     ];
-    return '[out:json][timeout:12];(${filters.map((filter) => '$filter($box);').join()});out center tags $limit;';
+    return '[out:json][timeout:25];(${filters.map((filter) => '$filter($box);').join()});out body center qt;';
   }
 
   Future<List<TransitStop>> stopsIn(GeoBounds b, {CancelToken? cancel, int limit = 160}) async {
@@ -133,7 +133,7 @@ class TransitLinesClient {
       final railway = '${tags['railway'] ?? ''}'.toLowerCase();
       final highway = '${tags['highway'] ?? ''}'.toLowerCase();
       final modes = <String>{
-        if (railway == 'station' || railway == 'halt' || tags['train'] == 'yes') 'RAIL',
+        if (railway == 'station' || railway == 'halt' || railway == 'platform' || tags['train'] == 'yes' || tags['public_transport'] == 'station') 'RAIL',
         if (railway == 'tram_stop' || tags['tram'] == 'yes') 'TRAM',
         if (railway == 'subway_entrance' || tags['subway'] == 'yes') 'SUBWAY',
         if (highway == 'bus_stop' || tags['bus'] == 'yes' || tags['trolleybus'] == 'yes') 'BUS',
