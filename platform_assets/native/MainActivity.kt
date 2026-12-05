@@ -6,6 +6,17 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.Signature
+import android.media.AudioManager
+import android.media.MediaMetadataRetriever
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.service.notification.NotificationListenerService
+import android.view.KeyEvent
+import android.os.SystemClock
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -23,6 +34,7 @@ import kotlin.concurrent.thread
 /**
  * Activité principale. Deux canaux natifs :
  *  - `fr.strasse.strasse/music` : liste des titres de l'appareil (MediaStore).
+ *  - `fr.strasse.strasse/system_media` : détection et commandes du lecteur système.
  *  - `fr.strasse.strasse/icons` : changement réel de l'icône de l'application (activity-alias).
  * AudioServiceActivity est requise par just_audio_background (lecture en arrière-plan).
  */
@@ -32,6 +44,32 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        MethodChannel(messenger, "fr.strasse.strasse/system_media").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "permission" -> result.success(hasNotificationListenerAccess())
+                    "requestPermission" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            result.success(true)
+                        } else {
+                            result.success(false)
+                        }
+                    }
+                    "state" -> result.success(readSystemMediaState())
+                    "play" -> result.success(controlSystemMedia("play"))
+                    "pause" -> result.success(controlSystemMedia("pause"))
+                    "next" -> result.success(controlSystemMedia("next"))
+                    "previous" -> result.success(controlSystemMedia("previous"))
+                    else -> result.notImplemented()
+                }
+            } catch (e: SecurityException) {
+                result.error("permission", "Autorisez Strasse dans Accès aux notifications pour détecter les lecteurs audio.", null)
+            } catch (e: Exception) {
+                result.error("system_media", e.message ?: "Commande du lecteur système impossible.", null)
+            }
+        }
 
         MethodChannel(messenger, "fr.strasse.strasse/music").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -43,6 +81,51 @@ class MainActivity : AudioServiceActivity() {
                         main.post { result.error("permission", "Accès à la musique non autorisé.", null) }
                     } catch (e: Exception) {
                         main.post { result.error("query", e.message ?: "Lecture de la bibliothèque impossible.", null) }
+                    }
+                }
+                "metadataForFile" -> {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrBlank()) {
+                        result.error("invalid", "Chemin du fichier manquant.", null)
+                    } else thread {
+                        var retriever: MediaMetadataRetriever? = null
+                        try {
+                            retriever = MediaMetadataRetriever()
+                            retriever.setDataSource(path)
+                            val artworkBytes = retriever.embeddedPicture
+                            val artwork = if (artworkBytes == null) null else {
+                                val decoded = BitmapFactory.decodeByteArray(artworkBytes, 0, artworkBytes.size)
+                                if (decoded == null) null else {
+                                    val longest = maxOf(decoded.width, decoded.height)
+                                    val scaled = if (longest > 512) {
+                                        val ratio = 512.0 / longest.toDouble()
+                                        Bitmap.createScaledBitmap(
+                                            decoded,
+                                            maxOf(1, (decoded.width * ratio).toInt()),
+                                            maxOf(1, (decoded.height * ratio).toInt()),
+                                            true,
+                                        )
+                                    } else decoded
+                                    val output = ByteArrayOutputStream()
+                                    scaled.compress(Bitmap.CompressFormat.JPEG, 84, output)
+                                    if (scaled !== decoded) scaled.recycle()
+                                    if (!decoded.isRecycled) decoded.recycle()
+                                    output.toByteArray()
+                                }
+                            }
+                            val metadata = mapOf(
+                                "title" to retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                                "artist" to retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                                "album" to retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),
+                                "durationMs" to (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L),
+                                "artwork" to artwork,
+                            )
+                            main.post { result.success(metadata) }
+                        } catch (e: Exception) {
+                            main.post { result.success(emptyMap<String, Any>()) }
+                        } finally {
+                            try { retriever?.release() } catch (_: Exception) {}
+                        }
                     }
                 }
                 "listPlaylists" -> result.success(emptyList<Any>())
@@ -115,6 +198,75 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+
+    private fun hasNotificationListenerAccess(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_NOTIFICATION_LISTENERS) ?: return false
+        val expected = ComponentName(this, StrasseMediaNotificationListener::class.java)
+        return enabled.split(':').any { ComponentName.unflattenFromString(it) == expected }
+    }
+
+    private fun activeMediaController(): MediaController? {
+        if (!hasNotificationListenerAccess()) return null
+        return try {
+            val manager = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+            val sessions = manager.getActiveSessions(ComponentName(this, StrasseMediaNotificationListener::class.java))
+            sessions.firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }
+                ?: sessions.firstOrNull { it.metadata != null || it.playbackState != null }
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
+    private fun readSystemMediaState(): Map<String, Any?> {
+        val permitted = hasNotificationListenerAccess()
+        val controller = activeMediaController()
+        val metadata = controller?.metadata
+        val playback = controller?.playbackState
+        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        return mapOf(
+            "permission" to permitted,
+            "musicActive" to audio.isMusicActive,
+            "playing" to (playback?.state == android.media.session.PlaybackState.STATE_PLAYING),
+            "title" to metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE),
+            "artist" to metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST),
+            "album" to metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM),
+            "durationMs" to (metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L),
+            "positionMs" to (playback?.position ?: 0L),
+            "packageName" to controller?.packageName,
+            "artworkUri" to metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ART_URI),
+        )
+    }
+
+    private fun dispatchSystemMediaKey(keyCode: Int) {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val now = SystemClock.uptimeMillis()
+        audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
+        audio.dispatchMediaKeyEvent(KeyEvent(SystemClock.uptimeMillis(), now, KeyEvent.ACTION_UP, keyCode, 0))
+    }
+
+    private fun controlSystemMedia(action: String): Boolean {
+        val controller = activeMediaController()
+        if (controller != null) {
+            when (action) {
+                "play" -> controller.transportControls.play()
+                "pause" -> controller.transportControls.pause()
+                "next" -> controller.transportControls.skipToNext()
+                "previous" -> controller.transportControls.skipToPrevious()
+                else -> return false
+            }
+            return true
+        }
+        val keyCode = when (action) {
+            "play" -> KeyEvent.KEYCODE_MEDIA_PLAY
+            "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE
+            "next" -> KeyEvent.KEYCODE_MEDIA_NEXT
+            "previous" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            else -> return false
+        }
+        dispatchSystemMediaKey(keyCode)
+        return true
     }
 
     private fun sameSigner(apkPath: String): Boolean {
@@ -195,3 +347,7 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 }
+
+
+/** Permission d'accès aux sessions actives accordée par l'utilisateur dans les réglages Android. */
+class StrasseMediaNotificationListener : NotificationListenerService()
