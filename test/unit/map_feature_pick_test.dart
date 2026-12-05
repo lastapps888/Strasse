@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:strasse/core/core.dart';
 import 'package:strasse/domain/domain.dart';
 import 'package:strasse/features/map/strasse_map.dart';
 
