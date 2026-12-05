@@ -5,7 +5,8 @@ enum MusicSource {
   spotify('Spotify', Icons.music_note_rounded),
   appleMusic('Apple Music', Icons.apple_rounded),
   deezer('Deezer', Icons.graphic_eq_rounded),
-  local('Sur l\'appareil', Icons.phone_android_rounded);
+  local('Sur l\'appareil', Icons.phone_android_rounded),
+  system('Lecteur système', Icons.headphones_rounded);
 
   const MusicSource(this.label, this.icon);
   final String label;
