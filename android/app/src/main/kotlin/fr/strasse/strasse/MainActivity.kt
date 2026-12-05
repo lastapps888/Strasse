@@ -58,6 +58,7 @@ class MainActivity : AudioServiceActivity() {
                         }
                     }
                     "state" -> result.success(readSystemMediaState())
+                    "playPause" -> result.success(controlSystemMedia("playPause"))
                     "play" -> result.success(controlSystemMedia("play"))
                     "pause" -> result.success(controlSystemMedia("pause"))
                     "next" -> result.success(controlSystemMedia("next"))
@@ -259,6 +260,7 @@ class MainActivity : AudioServiceActivity() {
             return true
         }
         val keyCode = when (action) {
+            "playPause" -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
             "play" -> KeyEvent.KEYCODE_MEDIA_PLAY
             "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE
             "next" -> KeyEvent.KEYCODE_MEDIA_NEXT
