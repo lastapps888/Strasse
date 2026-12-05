@@ -13,6 +13,8 @@ void main() {
       expect(query, contains('bus|trolleybus'));
       expect(query, contains('coach'));
       expect(query, contains('share_taxi'));
+      expect(query, contains('out body geom qt;'));
+      expect(query, isNot(contains('out geom tags')));
     });
 
     test('stop query includes bus, platform and railway stops', () {
@@ -20,6 +22,8 @@ void main() {
       expect(query, contains('bus_stop'));
       expect(query, contains('platform'));
       expect(query, contains('station'));
+      expect(query, contains('out body center qt;'));
+      expect(query, isNot(contains('out center tags')));
       expect(query, contains('45.00000,4.00000,45.02000,4.02000'));
     });
 
