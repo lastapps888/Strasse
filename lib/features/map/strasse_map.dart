@@ -20,7 +20,7 @@ import 'package:strasse/features/settings/settings_model.dart';
 
 /// Épingle affichée sur la carte (destination, étape, résultat de recherche…).
 class MapPin {
-  const MapPin({required this.id, required this.point, required this.color, this.radius = 9, this.onTap, this.iconImage});
+  const MapPin({required this.id, required this.point, required this.color, this.radius = 9, this.onTap, this.iconImage, this.label});
   final String id;
   final GeoPoint point;
   final Color color;
@@ -29,6 +29,9 @@ class MapPin {
 
   /// Image de badge MapLibre déjà enregistrée dans le style (par exemple `poi-food`).
   final String? iconImage;
+
+  /// Libellé facultatif (nom d'arrêt ou de gare) affiché au-dessus du repère.
+  final String? label;
 }
 
 /// Ligne supplémentaire (tronçon de transport en commun, trace…).
@@ -741,6 +744,27 @@ class StrasseMapController {
       ));
       _circles.add(circle);
       _circleToPin[circle.id] = p;
+      final label = p.label?.trim() ?? '';
+      if (label.isNotEmpty) {
+        try {
+          final symbol = await c.addSymbol(ml.SymbolOptions(
+            geometry: _ll(p.point),
+            textField: label,
+            textFont: const ['Noto Sans Regular'],
+            textSize: 10,
+            textColor: hex(p.color),
+            textHaloColor: '#FFFFFF',
+            textHaloWidth: 1.5,
+            textOffset: const [0, 1.1],
+            textAnchor: 'top',
+            textAllowOverlap: false,
+            textIgnorePlacement: false,
+          ));
+          _symbolToPin[symbol.id] = p;
+        } catch (_) {
+          // La pastille reste affichée si le fournisseur de style ne publie pas les glyphes.
+        }
+      }
     }
 
     for (final p in _poiPins) {
