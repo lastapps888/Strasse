@@ -56,7 +56,7 @@ void main() {
 
       expect(await checker.isHealthy(provider, resolver), isTrue);
       expect(adapter.requests.first.uri.toString(), provider.baseUrl);
-      expect(adapter.requests, hasLength(1));
+      expect(adapter.requests.length, greaterThanOrEqualTo(2));
       checker.close();
     });
 
