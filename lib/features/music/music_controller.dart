@@ -9,6 +9,7 @@ import 'package:strasse/features/music/local_music_backend.dart';
 import 'package:strasse/features/music/music_backend.dart';
 import 'package:strasse/features/music/music_models.dart';
 import 'package:strasse/features/music/spotify_backend.dart';
+import 'package:strasse/features/music/system_media_backend.dart';
 import 'package:strasse/features/services/provider_models.dart';
 
 /// Les sources musicales, créées à la demande. Le lecteur interne (just_audio) n'est créé que si Deezer ou la musique locale sont utilisés.
@@ -43,6 +44,8 @@ final musicBackendsProvider = Provider<MusicBackends>((ref) {
         return DeezerBackend(baseUrl: r.urlOf(r.selected(ServiceCategory.deezer)), engine: engine(), userAgent: r.config.userAgent);
       case MusicSource.local:
         return LocalMusicBackend(engine: engine());
+      case MusicSource.system:
+        return SystemMediaBackend();
     }
   });
   ref.onDispose(b.dispose);
@@ -141,7 +144,7 @@ class MusicController extends StateNotifier<MusicState> {
     if (saved != null && avail[saved] == null) await select(saved, connect: false);
   }
 
-  Future<void> select(MusicSource s, {bool connect = true}) async {
+  Future<void> select(MusicSource s, {bool connect = true, bool persist = true}) async {
     if (state.source == s) return;
     _timer?.cancel();
     final b = _backends.of(s);
@@ -153,7 +156,9 @@ class MusicController extends StateNotifier<MusicState> {
       connected: b.connected,
       catalogAvailable: s == MusicSource.deezer && reason == null,
     );
-    await _ref.read(settingsProvider.notifier).update((x) => x.copyWith(musicSource: s.name));
+    if (persist && s != MusicSource.system) {
+      await _ref.read(settingsProvider.notifier).update((x) => x.copyWith(musicSource: s.name));
+    }
     if (reason != null) return;
     // Spotify : restaure la session mémorisée sans rien demander.
     if (b is SpotifyBackend && await b.restore()) state = state.copyWith(connected: true);
@@ -162,9 +167,12 @@ class MusicController extends StateNotifier<MusicState> {
     // Musique locale : restaure les fichiers importés et relit les permissions déjà accordées,
     // sans redemander l'accès à chaque ouverture de Strasse.
     if (b is LocalMusicBackend && await b.restore()) state = state.copyWith(connected: true);
+    if (b is SystemMediaBackend && await b.restore()) state = state.copyWith(connected: true);
     if (connect && !state.connected && s != MusicSource.spotify && s != MusicSource.appleMusic && s != MusicSource.deezer) await this.connect();
     if (state.connected) _startTimer();
   }
+
+  Future<void> selectSystem() => select(MusicSource.system, connect: false, persist: false);
 
   Future<bool> _guard(Future<void> Function() run) async {
     state = state.copyWith(busy: true, clearError: true);
@@ -218,7 +226,7 @@ class MusicController extends StateNotifier<MusicState> {
   void _startTimer() {
     _timer?.cancel();
     if (_watchers == 0) return;
-    final fast = state.source == MusicSource.deezer || state.source == MusicSource.local;
+    final fast = state.source == MusicSource.deezer || state.source == MusicSource.local || state.source == MusicSource.system;
     _timer = Timer.periodic(fast ? const Duration(milliseconds: 500) : const Duration(seconds: 2), (_) => refresh());
   }
 
@@ -230,8 +238,10 @@ class MusicController extends StateNotifier<MusicState> {
       final snap = await b.snapshot();
       if (mounted) state = state.copyWith(snapshot: snap, snapshotAt: DateTime.now(), clearError: state.error != null && !state.needsLogin);
     } on MusicException catch (e) {
-      // Les relevés ne remplacent pas une erreur de commande plus utile ; Spotify sans appareil actif est un cas normal.
-      if (mounted && e.needsLogin) state = state.copyWith(error: e.message, needsLogin: true, connected: false);
+      // Les relevés ne remplacent pas une erreur de commande plus utile ; les permissions système restent explicites.
+      if (mounted && (e.needsLogin || state.source == MusicSource.system)) {
+        state = state.copyWith(error: e.message, needsLogin: e.needsLogin, connected: e.needsLogin ? false : state.connected);
+      }
     } catch (_) {
       // relevé raté : on garde le dernier état connu
     } finally {
