@@ -1093,14 +1093,14 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
 
   void _scheduleStyleRetry() {
     _styleRetryTimer?.cancel();
-    _styleRetryTimer = Timer(const Duration(seconds: 15), () {
+    _styleRetryTimer = Timer(const Duration(seconds: 3), () {
       if (mounted) _retryStyleProvider();
     });
   }
 
   void _scheduleLoadedStyleCheck() {
     _styleRetryTimer?.cancel();
-    _styleRetryTimer = Timer(const Duration(seconds: 12), () async {
+    _styleRetryTimer = Timer(const Duration(seconds: 3), () async {
       if (!mounted || _checkingMapProvider) return;
       final resolver = ref.read(providerResolverProvider);
       final provider = _activeTilesProvider ?? resolver.selected(ServiceCategory.tiles);
