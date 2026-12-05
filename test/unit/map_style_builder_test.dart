@@ -9,7 +9,7 @@ void main() {
     test('uses OpenMapTiles data but never copies the provider style layers', () {
       final providerStyle = <String, dynamic>{
         'version': 8,
-        'sources': {'openmaptiles': {'type': 'vector', 'url': '../tiles/planet.json'}},
+        'sources': {'openmaptiles': {'type': 'vector', 'url': '../../tiles/planet.json'}},
         'layers': [
           {'id': 'provider-background', 'type': 'background'},
           {'id': 'provider-poi', 'type': 'symbol', 'source': 'openmaptiles', 'source-layer': 'poi'},

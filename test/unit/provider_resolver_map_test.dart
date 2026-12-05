@@ -34,8 +34,8 @@ void main() {
 
     test('does not fail over when the user disabled automatic switching', () {
       expect(
-        makeResolver(autoFallback: false, selections: const {'tiles': 'openfreemap-liberty'}).mapCandidates().map((p) => p.id),
-        ['openfreemap-liberty'],
+        makeResolver(autoFallback: false, selections: const {'tiles': 'versatiles-demo'}).mapCandidates().map((p) => p.id),
+        ['versatiles-demo'],
       );
     });
 

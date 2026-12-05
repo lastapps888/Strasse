@@ -523,8 +523,8 @@ class StrasseMapController {
       if (sourceLayer == 'sites') {
         tagKey = 'amenity';
         tagValue = kind;
-      } else if (sourceLayer == 'land' || sourceLayer == 'park') {
-        tagKey = const ['forest', 'grass', 'meadow', 'scrub', 'wetland'].contains(kind) ? 'landcover' : 'leisure';
+      } else if (sourceLayer == 'land' || sourceLayer == 'park' || sourceLayer == 'landcover' || sourceLayer == 'landuse' || sourceLayer == 'natural') {
+        tagKey = const ['forest', 'wood', 'grass', 'meadow', 'scrub', 'wetland', 'heath', 'bare_rock'].contains(kind) ? 'landcover' : 'leisure';
         tagValue = kind;
       } else if (sourceLayer == 'streets' || sourceLayer == 'street_labels' || sourceLayer == 'transportation' || sourceLayer == 'transportation_name') {
         tagKey = 'highway';
@@ -584,7 +584,7 @@ class StrasseMapController {
     final featureId = feature['id']?.toString() ?? properties['osm_id']?.toString();
     final stableId = featureId == null || featureId.isEmpty
         ? '$sourceLayer:${title.toLowerCase()}:${point.lat.toStringAsFixed(6)},${point.lon.toStringAsFixed(6)}'
-        : '$sourceLayer:$featureId';
+        : featureId;
     final street = valueFor(const ['addr:street', 'street']);
     final houseNumber = valueFor(const ['addr:housenumber', 'housenumber']);
     final address = [if (street != null) street, if (houseNumber != null) houseNumber].join(' ');

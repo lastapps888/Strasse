@@ -178,6 +178,8 @@ class Place {
     'neighbourhood': 'Quartier',
     'house': 'Adresse',
     'building': 'Bâtiment',
+    'civic': 'Équipement public',
+    'wood': 'Forêt',
     'residential': 'Rue résidentielle',
     'motorway': 'Autoroute',
     'trunk': 'Route principale',

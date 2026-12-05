@@ -22,7 +22,7 @@ void main() {
       expect(place, isNotNull);
       expect(place!.id, 'map:123');
       expect(place.name, 'Musée des beaux-arts');
-      expect(place.category, 'museum');
+      expect(place.category, 'Musée');
       expect(place.point.lat, 45.7640);
       expect(place.point.lon, 4.8357);
     });
@@ -43,7 +43,7 @@ void main() {
 
       expect(place, isNotNull);
       expect(place!.name, 'Restaurant Exemple');
-      expect(place.category, 'restaurant');
+      expect(place.category, 'Restaurant');
     });
 
 
@@ -65,11 +65,11 @@ void main() {
 
       expect(place, isNotNull);
       expect(place!.name, 'Parc de la Tête d’Or');
-      expect(place.category, 'park');
+      expect(place.category, 'Parc');
       expect(place.point, tapped);
     });
 
-    test('does not open unnamed areas or generic forest landcover', () {
+    test('opens unnamed parks and natural landcover from a single tap', () {
       const tapped = GeoPoint(45.7642, 4.8359);
       final unnamed = StrasseMapController.placeFromRenderedFeature({
         'sourceLayer': 'landuse',
@@ -85,8 +85,12 @@ void main() {
         'geometry': {'type': 'Polygon', 'coordinates': []},
       }, tappedPoint: tapped);
 
-      expect(unnamed, isNull);
-      expect(woodland, isNull);
+      expect(unnamed, isNotNull);
+      expect(unnamed!.name, 'Parc');
+      expect(unnamed.category, 'Parc');
+      expect(woodland, isNotNull);
+      expect(woodland!.name, 'Forêt');
+      expect(woodland.category, 'Forêt');
     });
 
     test('opens named buildings and any supported OSM tag', () {
@@ -119,13 +123,13 @@ void main() {
 
       expect(building, isNotNull);
       expect(building!.name, 'Hôtel de Ville');
-      expect(building.category, 'civic');
+      expect(building.category, 'Équipement public');
       expect(school, isNotNull);
       expect(school!.name, 'École exemple');
-      expect(school.category, 'school');
+      expect(school.category, 'École');
     });
 
-    test('does not turn a road into a place sheet', () {
+    test('opens a named road from a single tap', () {
       final place = StrasseMapController.placeFromRenderedFeature({
         'sourceLayer': 'transportation',
         'properties': {'name': 'Rue de la République', 'class': 'primary'},
@@ -135,7 +139,9 @@ void main() {
         },
       });
 
-      expect(place, isNull);
+      expect(place, isNotNull);
+      expect(place!.name, 'Rue de la République');
+      expect(place.category, 'Route principale');
     });
 
     test('opens an unnamed point of interest using its OSM category label', () {
@@ -153,7 +159,7 @@ void main() {
       });
 
       expect(place, isNotNull);
-      expect(place!.category, 'school');
+      expect(place!.category, 'École');
       expect(place.name, isNotEmpty);
     });
 
@@ -181,7 +187,7 @@ void main() {
       });
 
       expect(place, isNotNull);
-      expect(place!.category, 'museum');
+      expect(place!.category, 'Musée');
       expect(place.name, isNotEmpty);
     });
   });
