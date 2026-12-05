@@ -31,7 +31,10 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
     super.dispose();
   }
 
-  FeedbackService _service() => FeedbackService(userAgent: ref.read(appConfigProvider).userAgent);
+  FeedbackService _service() {
+    final config = ref.read(appConfigProvider);
+    return FeedbackService(userAgent: config.userAgent, supabaseUrl: config.supabaseUrl, supabaseKey: config.supabaseAnonKey);
+  }
 
   Future<void> _send() async {
     final problem = FeedbackService.validate(_text.text);
@@ -116,9 +119,9 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
           InfoBanner(
             icon: Icons.privacy_tip_outlined,
             tone: BannerTone.info,
-            message: 'Seul le message ci-dessus (et, si vous le cochez, la version et le système) est envoyé au serveur Strasse. L’adresse de destination et les identifiants d’envoi restent côté serveur ; aucune position ni identifiant de compte n’est joint.',
+            message: 'Le message, la date et la version de Strasse sont enregistrés dans Supabase. Si Supabase est momentanément indisponible, le serveur Strasse est essayé en secours. Aucune position ni identifiant de compte n’est joint.',
           ),
-          if (_sent) const Padding(padding: EdgeInsets.only(top: 12), child: InfoBanner(icon: Icons.check_circle_outline_rounded, tone: BannerTone.info, message: 'Merci, le service d’envoi a accepté votre retour.')),
+          if (_sent) const Padding(padding: EdgeInsets.only(top: 12), child: InfoBanner(icon: Icons.check_circle_outline_rounded, tone: BannerTone.info, message: 'Merci, votre retour a été enregistré.')),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
