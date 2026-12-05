@@ -190,6 +190,13 @@ import MusicKit
           "positionMs": Int(systemMusicPlayer.currentPlaybackTime * 1000),
           "packageName": "Apple Music",
         ] as [String: Any])
+      case "playPause":
+        if systemMusicPlayer.playbackState == .playing {
+          systemMusicPlayer.pause()
+        } else {
+          systemMusicPlayer.play()
+        }
+        result(true)
       case "play":
         systemMusicPlayer.play()
         result(true)
