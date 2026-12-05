@@ -203,7 +203,7 @@ class MainActivity : AudioServiceActivity() {
 
 
     private fun hasNotificationListenerAccess(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_NOTIFICATION_LISTENERS) ?: return false
+        val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
         val expected = ComponentName(this, StrasseMediaNotificationListener::class.java)
         return enabled.split(':').any { ComponentName.unflattenFromString(it) == expected }
     }
