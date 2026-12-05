@@ -1019,10 +1019,11 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
   bool _mapProviderUnavailable = false;
   String _style = '';
   String _styleKey = '';
-  String? _externalStyleRequestedUrl;
-  Map<String, dynamic>? _externalStyleDocument;
-  bool _externalStyleLoading = false;
-  String? _externalStyleFailedUrl;
+  String? _providerDescriptorRequestedUrl;
+  Map<String, dynamic>? _providerDescriptorDocument;
+  bool _providerDescriptorLoading = false;
+  String? _providerDescriptorFailedUrl;
+  bool _providerDescriptorIsStyle = false;
   late final Dio _styleDio = Dio(BaseOptions(
     connectTimeout: const Duration(seconds: 4),
     receiveTimeout: const Duration(seconds: 6),
@@ -1148,37 +1149,48 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
     _scheduleStyleRetry();
   }
 
-  void _loadExternalStyle(String url) {
-    if (_externalStyleRequestedUrl == url &&
-        (_externalStyleDocument != null || _externalStyleLoading || _externalStyleFailedUrl == url)) {
-      return;
-    }
-    _externalStyleRequestedUrl = url;
-    _externalStyleDocument = null;
-    _externalStyleLoading = true;
-    _externalStyleFailedUrl = null;
+  void _loadProviderDescriptor(String url, {required bool styleDocument}) {
+    if (_providerDescriptorRequestedUrl == url &&
+        _providerDescriptorIsStyle == styleDocument &&
+        (_providerDescriptorDocument != null || _providerDescriptorLoading || _providerDescriptorFailedUrl == url)) return;
+    _providerDescriptorRequestedUrl = url;
+    _providerDescriptorDocument = null;
+    _providerDescriptorLoading = true;
+    _providerDescriptorFailedUrl = null;
+    _providerDescriptorIsStyle = styleDocument;
     _styleDio.get<Object>(url, options: Options(responseType: ResponseType.json)).then((response) {
       Object? payload = response.data;
       if (payload is String) payload = jsonDecode(payload);
-      if (payload is! Map) throw const FormatException('Document de style MapLibre invalide.');
+      if (payload is! Map) throw const FormatException('Descripteur cartographique invalide.');
       final document = Map<String, dynamic>.from(payload);
-      final version = document['version'];
-      if (!(version == 8 || version == '8') || document['sources'] is! Map || document['layers'] is! List) {
-        throw const FormatException('Le style externe ne respecte pas le format MapLibre v8.');
+      if (styleDocument) {
+        final version = document['version'];
+        if (!(version == 8 || version == '8') || document['sources'] is! Map || document['layers'] is! List) {
+          throw const FormatException('Le fournisseur ne renvoie pas un style MapLibre v8 valide.');
+        }
+      } else if (document['tiles'] is! List || (document['tiles'] as List).isEmpty) {
+        throw const FormatException('Le fournisseur ne renvoie pas un document TileJSON valide.');
       }
-      if (!mounted || _externalStyleRequestedUrl != url) return;
+      if (!mounted || _providerDescriptorRequestedUrl != url || _providerDescriptorIsStyle != styleDocument) return;
       setState(() {
-        _externalStyleDocument = document;
-        _externalStyleLoading = false;
+        _providerDescriptorDocument = document;
+        _providerDescriptorLoading = false;
         _styleKey = '';
       });
     }).catchError((Object error) {
-      if (!mounted || _externalStyleRequestedUrl != url) return;
+      if (!mounted || _providerDescriptorRequestedUrl != url || _providerDescriptorIsStyle != styleDocument) return;
       setState(() {
-        _externalStyleLoading = false;
-        _externalStyleFailedUrl = url;
+        _providerDescriptorLoading = false;
+        _providerDescriptorFailedUrl = url;
+        _styleKey = '';
       });
     });
+  }
+
+  String _fallbackVectorTilesUrl(ProviderResolver resolver) {
+    final providers = resolver.all(ServiceCategory.tiles);
+    final preferred = providers.where((provider) => provider.id == 'openfreemap').toList();
+    return ProviderResolver.normalize(resolver.urlOf(preferred.isNotEmpty ? preferred.first : providers.first));
   }
 
   String _buildStyle(BuildContext context) {
@@ -1212,26 +1224,45 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
     ].join('|');
     if (key == _styleKey) return _style;
     if (src.styleUrl != null) {
-      _loadExternalStyle(src.styleUrl!);
-      final externalStyle = _externalStyleDocument;
-      _style = externalStyle == null
-          ? src.styleUrl!
-          : MapStyleBuilder.restyleExternal(
-              sourceStyle: externalStyle,
+      _loadProviderDescriptor(src.styleUrl!, styleDocument: true);
+      final providerStyle = _providerDescriptorDocument;
+      _style = providerStyle == null
+          ? MapStyleBuilder.build(
+              palette: palette,
+              settings: settings,
+              tilesUrl: _fallbackVectorTilesUrl(resolver),
+              glyphsUrl: config.glyphsUrl,
+              font: config.mapFont,
+              attribution: config.tilesAttribution,
+            )
+          : MapStyleBuilder.buildFromProviderStyle(
+              sourceStyle: providerStyle,
               baseUri: Uri.parse(src.styleUrl!),
               palette: palette,
               settings: settings,
+              glyphsUrl: config.glyphsUrl,
+              font: config.mapFont,
+              attribution: config.tilesAttribution,
+              fallbackTilesUrl: _fallbackVectorTilesUrl(resolver),
             );
       _styleKey = key;
       return _style;
+    }
+
+    var schema = MapVectorSchema.openMapTiles;
+    if (src.tilesUrl.isNotEmpty && !src.tilesUrl.contains('{z}')) {
+      _loadProviderDescriptor(src.tilesUrl, styleDocument: false);
+      final tileJson = _providerDescriptorDocument;
+      if (tileJson != null) schema = MapStyleBuilder.schemaFromTileJson(tileJson);
     }
     _style = MapStyleBuilder.build(
       palette: palette,
       settings: settings,
       tilesUrl: src.tilesUrl,
-      glyphsUrl: src.glyphsUrl,
+      glyphsUrl: src.glyphsUrl.isEmpty ? config.glyphsUrl : src.glyphsUrl,
       font: config.mapFont,
       attribution: config.tilesAttribution,
+      schema: schema,
     );
     _styleKey = key;
     return _style;
@@ -1244,12 +1275,6 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
       _activeTilesProvider = null;
       _mapProviderUnavailable = false;
       _resolveMapProvider();
-    });
-    ref.listen<AppSettings>(settingsProvider, (previous, next) {
-      if (previous?.showSatellite == next.showSatellite) return;
-      final resolver = ref.read(providerResolverProvider);
-      final source = resolver.mapSource(provider: _activeTilesProvider ?? resolver.selected(ServiceCategory.tiles));
-      _controller.setExternalSatelliteEnabled(source.styleUrl != null && next.showSatellite);
     });
     final resolver = ref.watch(providerResolverProvider);
     final effectiveSource = resolver.mapSource(provider: _activeTilesProvider ?? resolver.selected(ServiceCategory.tiles));
@@ -1278,9 +1303,7 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
             _styleRetryTimer?.cancel();
             _styleRetryCount = 0;
             _mapProviderUnavailable = false;
-            final currentResolver = ref.read(providerResolverProvider);
-            final source = currentResolver.mapSource(provider: _activeTilesProvider ?? currentResolver.selected(ServiceCategory.tiles));
-            _controller.setExternalSatelliteEnabled(source.styleUrl != null && ref.read(settingsProvider).showSatellite);
+            _controller.setExternalSatelliteEnabled(false);
             _controller.reapply();
             _scheduleLoadedStyleCheck();
           },
