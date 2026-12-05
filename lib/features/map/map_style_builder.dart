@@ -48,21 +48,21 @@ class MapPalette {
   bool get isDark => luminance(background) < 0.2;
 
   static const light = MapPalette(
-    background: Color(0xFFF4F1EA),
-    water: Color(0xFF9CCBEA),
-    green: Color(0xFFCFE5BE),
-    wood: Color(0xFFB9D9A6),
-    building: Color(0xFFE3DDD2),
+    background: Color(0xFFF6F7F4),
+    water: Color(0xFFB7D7E8),
+    green: Color(0xFFE0EBD8),
+    wood: Color(0xFFCDDEC3),
+    building: Color(0xFFE7E9E5),
     roadMinor: Color(0xFFFFFFFF),
-    roadMajor: Color(0xFFFFE9A8),
-    roadMotorway: Color(0xFFF7B955),
-    roadCasing: Color(0xFFCFC8BA),
-    path: Color(0xFF9A8F7C),
-    rail: Color(0xFF8A8F99),
-    cycleway: Color(0xFF2E9B54),
-    label: Color(0xFF2B2F36),
-    labelHalo: Color(0xFFFFFFFF),
-    poi: Color(0xFF1F7FD1),
+    roadMajor: Color(0xFFF5F0E4),
+    roadMotorway: Color(0xFFEBCB9D),
+    roadCasing: Color(0xFFD8DCD6),
+    path: Color(0xFFADB5A9),
+    rail: Color(0xFF9AA3AD),
+    cycleway: Color(0xFF3C986B),
+    label: Color(0xFF3D4549),
+    labelHalo: Color(0xFFF9FAF7),
+    poi: Color(0xFF2878D0),
     roadWidthFactor: 1.0,
   );
 
@@ -503,4 +503,185 @@ class MapStyleBuilder {
       'layers': layers,
     };
   }
+
+  /// Adapte un style MapLibre externe à l'identité Strasse sans remplacer ses sources de données.
+  /// Les URL relatives sont résolues avant l'injection du document JSON dans MapLibre.
+  static String restyleExternal({
+    required Map<String, dynamic> sourceStyle,
+    required Uri baseUri,
+    required MapPalette palette,
+    required AppSettings settings,
+  }) {
+    final style = Map<String, dynamic>.from(jsonDecode(jsonEncode(sourceStyle)) as Map);
+
+    String resolveResource(String raw) {
+      final value = raw.trim();
+      if (value.isEmpty ||
+          value.startsWith('http://') ||
+          value.startsWith('https://') ||
+          value.startsWith('data:') ||
+          value.startsWith('blob:') ||
+          value.startsWith('mapbox:')) {
+        return value;
+      }
+      final protected = value.replaceAll('{', '%7B').replaceAll('}', '%7D');
+      return baseUri.resolve(protected).toString().replaceAll('%7B', '{').replaceAll('%7D', '}');
+    }
+
+    final glyphs = style['glyphs'];
+    if (glyphs is String) style['glyphs'] = resolveResource(glyphs);
+    final sprite = style['sprite'];
+    if (sprite is String) {
+      style['sprite'] = resolveResource(sprite);
+    } else if (sprite is List) {
+      style['sprite'] = [
+        for (final item in sprite)
+          if (item is Map)
+            {
+              ...Map<String, dynamic>.from(item),
+              if (item['url'] is String) 'url': resolveResource(item['url'] as String),
+            }
+          else
+            item,
+      ];
+    }
+
+    final rawSources = style['sources'];
+    if (rawSources is Map) {
+      final sources = <String, dynamic>{};
+      for (final entry in rawSources.entries) {
+        if (entry.value is! Map) {
+          sources[entry.key.toString()] = entry.value;
+          continue;
+        }
+        final source = Map<String, dynamic>.from(entry.value as Map);
+        final sourceUrl = source['url'];
+        if (sourceUrl is String) source['url'] = resolveResource(sourceUrl);
+        final tiles = source['tiles'];
+        if (tiles is List) {
+          source['tiles'] = [
+            for (final tile in tiles) tile is String ? resolveResource(tile) : tile,
+          ];
+        }
+        sources[entry.key.toString()] = source;
+      }
+      style['sources'] = sources;
+    }
+
+    String color(Color value) => '#' + (value.value & 0xFFFFFF).toRadixString(16).padLeft(6, '0');
+
+    final rawLayers = style['layers'];
+    if (rawLayers is List) {
+      final layers = <dynamic>[];
+      for (final rawLayer in rawLayers) {
+        if (rawLayer is! Map) {
+          layers.add(rawLayer);
+          continue;
+        }
+        final layer = Map<String, dynamic>.from(rawLayer);
+        final id = (layer['id']?.toString() ?? '').toLowerCase();
+        final sourceLayer = (layer['source-layer']?.toString() ?? '').toLowerCase();
+        final descriptor = (id + ' ' + sourceLayer + ' ' + jsonEncode(layer['filter'] ?? '')).toLowerCase();
+        final type = layer['type']?.toString() ?? '';
+
+        final isBuilding = descriptor.contains('building');
+        final isPoi = descriptor.contains('poi') ||
+            descriptor.contains('amenity') ||
+            descriptor.contains('tourism') ||
+            descriptor.contains('shop');
+        final isTransit = descriptor.contains('transit') ||
+            descriptor.contains('railway') ||
+            descriptor.contains('rail') ||
+            descriptor.contains('station') ||
+            descriptor.contains('bus-stop');
+        final isCycleway = descriptor.contains('cycleway') || descriptor.contains('bicycle');
+
+        final hide = (!settings.showBuildings && isBuilding) ||
+            (!settings.showPoi && isPoi) ||
+            (!settings.showTransit && isTransit) ||
+            (!settings.showCycleways && isCycleway);
+        if (hide) {
+          final layout = layer['layout'] is Map
+              ? Map<String, dynamic>.from(layer['layout'] as Map)
+              : <String, dynamic>{};
+          layout['visibility'] = 'none';
+          layer['layout'] = layout;
+        }
+
+        final rawPaint = layer['paint'];
+        if (rawPaint is Map) {
+          final paint = Map<String, dynamic>.from(rawPaint);
+          final isWater = descriptor.contains('water') || descriptor.contains('ocean') || descriptor.contains('river');
+          final isWood = descriptor.contains('wood') || descriptor.contains('forest');
+          final isGreen = descriptor.contains('park') ||
+              descriptor.contains('landcover') ||
+              descriptor.contains('landuse') ||
+              descriptor.contains('grass') ||
+              descriptor.contains('vegetation');
+          final isRail = descriptor.contains('railway') || descriptor.contains('rail');
+          final isPath = descriptor.contains('path') || descriptor.contains('pedestrian') || descriptor.contains('footway');
+          final isMotorway = descriptor.contains('motorway');
+          final isMajorRoad = descriptor.contains('trunk') ||
+              descriptor.contains('primary') ||
+              descriptor.contains('secondary');
+          final isRoadCasing = descriptor.contains('casing') || descriptor.contains('outline');
+          final isRoad = descriptor.contains('road') ||
+              descriptor.contains('highway') ||
+              descriptor.contains('transportation');
+
+          if (type == 'background' && paint.containsKey('background-color')) {
+            paint['background-color'] = color(palette.background);
+          }
+          if (type == 'fill' || type == 'fill-extrusion') {
+            if (isWater && paint.containsKey('fill-color')) {
+              paint['fill-color'] = color(palette.water);
+            } else if (isBuilding) {
+              final key = type == 'fill-extrusion' ? 'fill-extrusion-color' : 'fill-color';
+              if (paint.containsKey(key)) paint[key] = color(palette.building);
+            } else if (isWood && paint.containsKey('fill-color')) {
+              paint['fill-color'] = color(palette.wood);
+            } else if (isGreen && paint.containsKey('fill-color')) {
+              paint['fill-color'] = color(palette.green);
+            }
+          }
+          if (type == 'line') {
+            if (isWater && paint.containsKey('line-color')) {
+              paint['line-color'] = color(palette.water);
+            } else if (isRail && paint.containsKey('line-color')) {
+              paint['line-color'] = color(palette.rail);
+            } else if (isCycleway && paint.containsKey('line-color')) {
+              paint['line-color'] = color(palette.cycleway);
+            } else if (isPath && paint.containsKey('line-color')) {
+              paint['line-color'] = color(palette.path);
+            } else if (isRoad && paint.containsKey('line-color')) {
+              final roadColor = isRoadCasing
+                  ? palette.roadCasing
+                  : isMotorway
+                      ? palette.roadMotorway
+                      : isMajorRoad
+                          ? palette.roadMajor
+                          : palette.roadMinor;
+              paint['line-color'] = color(roadColor);
+            }
+          }
+          if (type == 'symbol') {
+            if (paint.containsKey('text-color')) paint['text-color'] = color(palette.label);
+            if (paint.containsKey('text-halo-color')) paint['text-halo-color'] = color(palette.labelHalo);
+            if (paint.containsKey('text-halo-width')) {
+              final existing = paint['text-halo-width'];
+              if (existing is num && existing < 1.4) paint['text-halo-width'] = 1.4;
+            }
+            if (isPoi && paint.containsKey('icon-color')) paint['icon-color'] = color(palette.poi);
+          }
+          layer['paint'] = paint;
+        }
+        layers.add(layer);
+      }
+      style['layers'] = layers;
+    }
+
+    style['name'] = 'Strasse';
+    return jsonEncode(style);
+  }
+
 }

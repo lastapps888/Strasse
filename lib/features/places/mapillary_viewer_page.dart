@@ -23,7 +23,6 @@ class MapillaryViewerPage extends ConsumerStatefulWidget {
 }
 
 class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
-  late final Uri _browserUri;
   late final WebViewController _controller;
   final Dio _dio = Dio(BaseOptions(
     connectTimeout: const Duration(seconds: 5),
@@ -38,9 +37,6 @@ class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
   @override
   void initState() {
     super.initState();
-    final lat = widget.place.point.lat.toStringAsFixed(7);
-    final lon = widget.place.point.lon.toStringAsFixed(7);
-    _browserUri = Uri.parse('https://kartaview.org/map/@' + lat + ',' + lon + ',15z');
     _usingKartaView = ref.read(appConfigProvider).mapillaryAccessToken.trim().isEmpty;
 
     _controller = WebViewController()
@@ -93,6 +89,15 @@ class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
     _loadStreetView();
   }
 
+  Uri get _browserUri {
+    final lat = widget.place.point.lat.toStringAsFixed(7);
+    final lon = widget.place.point.lon.toStringAsFixed(7);
+    if (_usingKartaView) {
+      return Uri.parse('https://kartaview.org/map/@' + lat + ',' + lon + ',15z');
+    }
+    return Uri.parse('https://www.mapillary.com/app/?lat=' + lat + '&lng=' + lon + '&z=17');
+  }
+
   @override
   void dispose() {
     _dio.close(force: true);
@@ -105,12 +110,12 @@ class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
       try {
         final lat = widget.place.point.lat;
         final lon = widget.place.point.lon;
-        final padLat = 0.00055;
-        final padLon = padLat / math.max(0.2, math.cos(lat * math.pi / 180));
         final response = await _dio.get<Object>(
           'https://graph.mapillary.com/images',
           queryParameters: {
-            'bbox': '${lon - padLon},${lat - padLat},${lon + padLon},${lat + padLat}',
+            'lat': lat,
+            'lng': lon,
+            'radius': 50,
             'limit': 20,
             'fields': 'id',
           },
@@ -269,7 +274,7 @@ class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="stylesheet" href="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.css">
 <script src="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.js"></script>
-<style>html,body,#mly{margin:0;width:100%;height:100%;overflow:hidden;background:#111}#status{position:absolute;z-index:5;top:10px;left:10px;right:10px;padding:8px;text-align:center;color:#fff;background:#202124d9;border-radius:8px}#controls{position:absolute;z-index:6;left:12px;bottom:14px;display:flex;gap:8px}#controls button{border:0;border-radius:24px;padding:10px 16px;background:#ffffffed;color:#151515;font-size:18px}</style>
+<style>html,body,#mly{margin:0;width:100%;height:100%;overflow:hidden;background:#111;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}#status{position:absolute;z-index:5;top:12px;left:12px;right:12px;max-width:320px;margin:auto;padding:9px 14px;text-align:center;color:#fff;background:rgba(24,30,34,.78);border:1px solid rgba(255,255,255,.16);border-radius:18px;backdrop-filter:blur(18px);font-size:12px;box-shadow:0 3px 14px rgba(0,0,0,.2)}#controls{position:absolute;z-index:6;left:14px;bottom:16px;display:flex;gap:10px}#controls button{width:48px;height:48px;padding:0;border:1px solid rgba(255,255,255,.24);border-radius:50%;background:rgba(28,36,40,.78);color:#fff;font-size:26px;line-height:48px;box-shadow:0 3px 14px rgba(0,0,0,.28);backdrop-filter:blur(16px)}#credit{position:absolute;right:10px;bottom:9px;color:#fff;background:rgba(20,25,28,.58);padding:4px 8px;border-radius:10px;font:10px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}</style>
 </head><body><div id="mly"></div><div id="status">Chargement de l’image Mapillary…</div><div id="controls"><button onclick="move('Previous')" aria-label="Image précédente">‹</button><button onclick="move('Next')" aria-label="Image suivante">›</button></div>
 <script>
 (async function(){
@@ -283,7 +288,7 @@ class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
   window.move=function(direction){viewer.moveDir(mapillary.NavigationDirection[direction]).catch(()=>{document.getElementById('status').textContent='Pas d’image supplémentaire dans cette direction.';});};
  }catch(e){post('error:'+(e.message||String(e)));}
 })();
-</script><div style="position:absolute;bottom:8px;right:8px;color:white;font:11px Arial">© Mapillary</div>
+</script><div id="credit">© Mapillary contributors</div>
 </body></html>
 ''';
   }
@@ -306,11 +311,11 @@ class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
 <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
 <style>
-html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#111;font-family:Arial,sans-serif}
-#viewer{position:absolute;inset:0}#status{position:absolute;z-index:20;top:10px;left:10px;right:10px;text-align:center;color:#fff;background:#202124d9;border-radius:8px;padding:8px;font-size:12px}
-#controls{position:absolute;z-index:30;left:10px;right:10px;bottom:14px;display:flex;justify-content:space-between}
-#controls button{border:0;border-radius:24px;padding:10px 18px;background:#ffffffed;color:#151515;font-size:18px;font-weight:bold}
-#credit{position:absolute;z-index:30;right:8px;bottom:10px;padding:4px 7px;background:#111b;color:#fff;font-size:10px}
+html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#101416;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#viewer{position:absolute;inset:0}#status{position:absolute;z-index:20;top:12px;left:12px;right:12px;width:max-content;max-width:calc(100% - 48px);margin:0 auto;text-align:center;color:#fff;background:rgba(24,30,34,.78);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:9px 14px;font-size:12px;backdrop-filter:blur(18px);box-shadow:0 3px 14px rgba(0,0,0,.22)}
+#controls{position:absolute;z-index:30;left:14px;right:14px;bottom:16px;display:flex;justify-content:space-between;pointer-events:none}
+#controls button{pointer-events:auto;width:48px;height:48px;padding:0;border:1px solid rgba(255,255,255,.24);border-radius:50%;background:rgba(28,36,40,.82);color:#fff;font-size:27px;line-height:48px;box-shadow:0 3px 14px rgba(0,0,0,.28);backdrop-filter:blur(16px)}
+#credit{position:absolute;z-index:30;right:10px;bottom:10px;padding:4px 8px;background:rgba(20,25,28,.58);border-radius:10px;color:#fff;font:10px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 </style></head><body>
 <div id="viewer"></div><div id="status">Images KartaView</div>
 <div id="controls"><button onclick="move(-1)" aria-label="Image précédente">‹</button><button onclick="move(1)" aria-label="Image suivante">›</button></div>
@@ -326,7 +331,7 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
   const root=document.getElementById('viewer');
   if(spherical&&window.pannellum){
    root.innerHTML='<div id="pano" style="position:absolute;inset:0"></div>';
-   panorama=window.pannellum.viewer('pano',{type:'equirectangular',panorama:item.url,autoLoad:true,compass:true,showZoomCtrl:true,hfov:100});
+   panorama=window.pannellum.viewer('pano',{type:'equirectangular',panorama:item.url,autoLoad:true,compass:true,showControls:false,showZoomCtrl:false,hfov:100});
    panorama.on('load',()=>post('ready'));panorama.on('error',()=>post('error:Photo panoramique KartaView indisponible'));
   }else{
    root.innerHTML='<img id="photo" alt="Photo de rue KartaView" style="width:100%;height:100%;object-fit:contain">';
@@ -386,7 +391,7 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
                       Text(_error!, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
                       const SizedBox(height: 12),
                       FilledButton.icon(onPressed: _loadStreetView, icon: const Icon(Icons.refresh_rounded), label: const Text('Réessayer')),
-                      TextButton(onPressed: _openInBrowser, child: const Text('Ouvrir KartaView dans le navigateur')),
+                      TextButton(onPressed: _openInBrowser, child: Text('Ouvrir ' + (_usingKartaView ? 'KartaView' : 'Mapillary') + ' dans le navigateur')),
                     ],
                   ),
                 ),
@@ -400,7 +405,7 @@ html,body,#viewer{margin:0;width:100%;height:100%;overflow:hidden;background:#11
     if (widget.embedded) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: SizedBox(height: 260, width: double.infinity, child: _content(embedded: true)),
+        child: SizedBox(height: 280, width: double.infinity, child: _content(embedded: true)),
       );
     }
     return Scaffold(

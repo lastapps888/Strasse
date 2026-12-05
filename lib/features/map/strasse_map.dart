@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:strasse/core/i18n/tr_text.dart';
 import 'package:strasse/app/widgets/vehicle_icons.dart';
@@ -1039,6 +1040,19 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
   bool _mapProviderUnavailable = false;
   String _style = '';
   String _styleKey = '';
+  String? _externalStyleRequestedUrl;
+  Map<String, dynamic>? _externalStyleDocument;
+  bool _externalStyleLoading = false;
+  String? _externalStyleFailedUrl;
+  late final Dio _styleDio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 4),
+    receiveTimeout: const Duration(seconds: 6),
+    sendTimeout: const Duration(seconds: 3),
+    headers: {
+      'Accept': 'application/json',
+      'User-Agent': ref.read(appConfigProvider).userAgent,
+    },
+  ));
 
   @override
   void initState() {
@@ -1056,6 +1070,7 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
     _mapHealthTimer?.cancel();
     _styleRetryTimer?.cancel();
     _mapHealthCheck.close();
+    _styleDio.close(force: true);
     _controller.detach();
     super.dispose();
   }
@@ -1154,6 +1169,39 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
     _scheduleStyleRetry();
   }
 
+  void _loadExternalStyle(String url) {
+    if (_externalStyleRequestedUrl == url &&
+        (_externalStyleDocument != null || _externalStyleLoading || _externalStyleFailedUrl == url)) {
+      return;
+    }
+    _externalStyleRequestedUrl = url;
+    _externalStyleDocument = null;
+    _externalStyleLoading = true;
+    _externalStyleFailedUrl = null;
+    _styleDio.get<Object>(url, options: Options(responseType: ResponseType.json)).then((response) {
+      Object? payload = response.data;
+      if (payload is String) payload = jsonDecode(payload);
+      if (payload is! Map) throw const FormatException('Document de style MapLibre invalide.');
+      final document = Map<String, dynamic>.from(payload);
+      final version = document['version'];
+      if (!(version == 8 || version == '8') || document['sources'] is! Map || document['layers'] is! List) {
+        throw const FormatException('Le style externe ne respecte pas le format MapLibre v8.');
+      }
+      if (!mounted || _externalStyleRequestedUrl != url) return;
+      setState(() {
+        _externalStyleDocument = document;
+        _externalStyleLoading = false;
+        _styleKey = '';
+      });
+    }).catchError((Object error) {
+      if (!mounted || _externalStyleRequestedUrl != url) return;
+      setState(() {
+        _externalStyleLoading = false;
+        _externalStyleFailedUrl = url;
+      });
+    });
+  }
+
   String _buildStyle(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final config = ref.watch(appConfigProvider);
@@ -1161,6 +1209,8 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
     final brightness = widget.forceDark == null ? platform : (widget.forceDark! ? Brightness.dark : Brightness.light);
     final resolver = ref.watch(providerResolverProvider);
     final src = resolver.mapSource(provider: _activeTilesProvider ?? resolver.selected(ServiceCategory.tiles));
+    var palette = MapPalette.forSettings(settings, brightness);
+    if (widget.forceDark == true && settings.mapStyle == MapStyleChoice.contrast) palette = MapPalette.contrast;
     final key = [
       settings.mapStyle.name,
       settings.customRoadColor,
@@ -1183,13 +1233,19 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
     ].join('|');
     if (key == _styleKey) return _style;
     if (src.styleUrl != null) {
-      // Style complet d'un fournisseur (ex. OpenFreeMap Liberty) : utilisé tel quel.
-      _style = src.styleUrl!;
+      _loadExternalStyle(src.styleUrl!);
+      final externalStyle = _externalStyleDocument;
+      _style = externalStyle == null
+          ? src.styleUrl!
+          : MapStyleBuilder.restyleExternal(
+              sourceStyle: externalStyle,
+              baseUri: Uri.parse(src.styleUrl!),
+              palette: palette,
+              settings: settings,
+            );
       _styleKey = key;
       return _style;
     }
-    var palette = MapPalette.forSettings(settings, brightness);
-    if (widget.forceDark == true && settings.mapStyle == MapStyleChoice.contrast) palette = MapPalette.contrast;
     _style = MapStyleBuilder.build(
       palette: palette,
       settings: settings,
