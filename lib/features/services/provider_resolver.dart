@@ -142,9 +142,9 @@ class ProviderResolver {
     ];
   }
 
-  /// Fournisseurs cartographiques à essayer, dans l'ordre : sélection, fournisseur direct
-  /// OpenFreeMap, puis style indépendant VersaTiles. Les styles OpenFreeMap Liberty,
-  /// Bright et Positron ne constituent pas des secours indépendants entre eux.
+  /// Sources de tuiles à essayer, dans l'ordre : fournisseur sélectionné, OpenFreeMap puis VersaTiles.
+  /// Les fournisseurs fournissent uniquement les données ; leur style JSON est lu pour découvrir
+  /// les sources et le schéma (OpenMapTiles ou Shortbread), jamais pour dessiner l'apparence de la carte.
   List<ServiceProvider> mapCandidates() {
     final selectedProvider = selected(ServiceCategory.tiles);
     final ordered = <ServiceProvider>[selectedProvider];
@@ -164,7 +164,7 @@ class ProviderResolver {
     ];
   }
 
-  /// Source cartographique : style prêt à l'emploi (URL) ou tuiles vectorielles + polices Strasse.
+  /// Décrit la source de données choisie. Le rendu visuel est toujours construit par MapStyleBuilder Strasse.
   MapSourceConfig mapSource({ServiceProvider? provider}) {
     final tiles = provider ?? selected(ServiceCategory.tiles);
     final tilesUrl = normalize(urlOf(tiles));

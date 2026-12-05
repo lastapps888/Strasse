@@ -542,12 +542,14 @@ class StrasseMapController {
       if (tagValue != null) return Place.categoryLabel(tagKey ?? '', tagValue);
       if (sourceLayer == 'buildings' || sourceLayer == 'building' || descriptor.contains('building')) return 'Bâtiment';
       if (sourceLayer == 'sites') return 'Établissement';
-      if (sourceLayer == 'land' || sourceLayer == 'park' || descriptor.contains('park')) return 'Espace naturel';
+      if (sourceLayer == 'land' || sourceLayer == 'park' || sourceLayer == 'landcover' || sourceLayer == 'landuse' || descriptor.contains('park')) return 'Espace naturel';
       if (sourceLayer == 'pois' || sourceLayer == 'poi' || descriptor.contains('poi')) return 'Lieu';
       if (sourceLayer == 'public_transport' || descriptor.contains('transit')) return 'Arrêt de transport';
       if (sourceLayer == 'streets' || sourceLayer == 'street_labels' || sourceLayer == 'transportation' || sourceLayer == 'transportation_name') return 'Voie';
       if (sourceLayer == 'place_labels' || sourceLayer == 'place') return 'Lieu habité';
       if (sourceLayer.contains('water')) return 'Élément hydrographique';
+      if (sourceLayer.contains('aeroway') || sourceLayer == 'airport') return 'Infrastructure aéronautique';
+      if (sourceLayer.contains('boundary') || sourceLayer == 'administrative') return 'Limite administrative';
       return null;
     }
 
@@ -557,9 +559,13 @@ class StrasseMapController {
       'streets', 'street_labels', 'street_polygons', 'street_polygons_labels',
       'transportation', 'transportation_name', 'place', 'place_labels',
       'public_transport', 'water', 'water_polygons', 'water_lines', 'waterway', 'addresses',
+      'landcover', 'landuse', 'natural', 'aeroway', 'boundaries', 'boundary',
+      'administrative', 'housenumbers', 'transportation', 'transportation_name',
     };
-    final recognized = name != null || tagValue != null || knownLayers.contains(sourceLayer) ||
-        knownLayers.any((layer) => layerName.contains(layer));
+    final hasProperties = sourceLayer.isNotEmpty &&
+        properties.values.any((value) => value != null && value.toString().trim().isNotEmpty);
+    final recognized = name != null || tagValue != null || hasProperties ||
+        knownLayers.contains(sourceLayer) || knownLayers.any((layer) => layerName.contains(layer));
     if (!recognized) return null;
 
     final geometryType = geometry['type']?.toString();

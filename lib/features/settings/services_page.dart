@@ -109,13 +109,13 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
           padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: InfoBanner(
             icon: Icons.verified_outlined,
-            message: 'La carte, la recherche, les itinéraires routiers et les lieux utilisent des fournisseurs publics par défaut. Les itinéraires en transports en commun nécessitent votre propre serveur OpenTripPlanner. '
-                'Changez de fournisseur seulement si vous hébergez un serveur ou si un service est indisponible. Les services publics sont soumis à des limites d\'usage et ne garantissent pas leur disponibilité.',
+            message: 'La carte garde toujours le rendu Strasse, quel que soit le fournisseur de tuiles sélectionné. Les fournisseurs apportent uniquement les données cartographiques. La recherche, les itinéraires routiers et les lieux utilisent des services publics par défaut. Les itinéraires en transports en commun nécessitent votre propre serveur OpenTripPlanner. '
+                'Les services publics sont soumis à des limites d\'usage et ne garantissent pas leur disponibilité.',
           ),
         ),
         SwitchRow(
           title: 'Basculement automatique',
-          subtitle: 'Si un serveur ne répond pas, utiliser un fournisseur équivalent lorsqu\'il en existe un.',
+          subtitle: 'En cas de panne, changer de jeu de tuiles. Le style, les couleurs, les repères et les fiches de lieux restent ceux de Strasse.',
           value: settings.autoFallback,
           onChanged: (v) => ref.read(settingsProvider.notifier).update((s) => s.copyWith(autoFallback: v)),
         ),
