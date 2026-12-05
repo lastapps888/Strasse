@@ -44,6 +44,7 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _loadCustomTarget();
       await _ctrl.init();
+      await _ctrl.selectSystem();
     });
   }
 
@@ -178,6 +179,9 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
   Future<void> _selectTab(int index) async {
     setState(() => _tabIndex = index);
     switch (index) {
+      case 0:
+        await _ctrl.selectSystem();
+        break;
       case 1:
         await _selectSource(MusicSource.deezer);
         break;
@@ -392,10 +396,16 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
               ),
             ),
           ] else if (_tabIndex == 0) ...[
-            if (!st.connected || st.snapshot.track == null)
+            if (st.source == MusicSource.system && !st.connected) _connectCard(context, st),
+            if (st.connected && st.snapshot.track == null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: InfoBanner(icon: Icons.info_outline_rounded, message: st.error ?? 'Aucune lecture audio active détectée.'),
+              ),
+            if (st.source != MusicSource.system && !st.connected)
               const Padding(
                 padding: EdgeInsets.all(16),
-                child: InfoBanner(icon: Icons.info_outline_rounded, message: 'Aucun titre en cours via un lecteur connecté à Strasse. iOS ne permet pas aux applications ordinaires de lire les métadonnées de lecture des autres applications.'),
+                child: InfoBanner(icon: Icons.info_outline_rounded, message: 'Aucun titre en cours via un lecteur connecté. Sélectionnez le lecteur système pour détecter les sessions audio de l’appareil.'),
               ),
             if (st.connected && st.snapshot.track != null && caps != null) _nowPlaying(context, st, caps),
             if (st.error != null) Padding(padding: const EdgeInsets.all(16), child: InfoBanner(icon: Icons.error_outline_rounded, tone: BannerTone.error, message: st.error!)),
@@ -463,6 +473,7 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
       MusicSource.appleMusic => ('Autorisez l\'accès à Apple Music. Un abonnement actif est nécessaire pour la lecture ; iOS 15 ou plus récent.', 'Autoriser Apple Music'),
       MusicSource.deezer => ('Parcourez le catalogue Deezer et écoutez les extraits disponibles.', 'Parcourir Deezer'),
       MusicSource.local => ('Lisez les musiques de votre appareil. Rien n\'est envoyé sur Internet.', 'Autoriser l\'accès à la musique'),
+      MusicSource.system => ('Détectez et pilotez le lecteur audio actif. Sur Android, autorisez Strasse dans Accès aux notifications ; sur iOS, autorisez l’accès au lecteur Musique.', 'Autoriser le lecteur système'),
     };
     return Padding(
       padding: const EdgeInsets.all(16),
