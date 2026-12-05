@@ -61,13 +61,19 @@ class PoiBadges {
     return forClass(category);
   }
 
-  /// Expression MapLibre : `class` → nom de l'image du badge.
-  static List<dynamic> iconExpression() => [
+  /// Expression MapLibre : reconnaît les attributs des schémas OpenMapTiles et Shortbread.
+  static List<dynamic> iconExpression({List<String> fields = const ['subclass', 'class']}) {
+    dynamic expression = other.image;
+    for (final field in fields.reversed) {
+      expression = [
         'match',
-        ['get', 'class'],
-        for (final b in all) ...[b.classes, b.image],
-        other.image,
+        ['get', field],
+        for (final badge in all) ...[badge.classes, badge.image],
+        expression,
       ];
+    }
+    return expression as List<dynamic>;
+  }
 
   /// Dessine le badge en PNG (pastille de 40 px logiques ; rendu ×3 pour rester net sur les écrans denses).
   static Future<Uint8List> render(PoiBadge b, {double scale = 3}) async {

@@ -476,143 +476,122 @@ class StrasseMapController {
   /// un cercle cliquable au lieu de disparaître.
   final Set<String> _symbolsUnavailable = {};
 
-  static const Set<String> _renderedPoiClasses = {
-    'amenity',
-    'shop',
-    'tourism',
-    'leisure',
-    'historic',
-    'healthcare',
-    'office',
-    'craft',
-    'club',
-    'sport',
-    'railway',
-    'public_transport',
-    'aeroway',
-    'natural',
-    'man_made',
-    'emergency',
-    'place',
-    'building',
-  };
-
-  static const Set<String> _renderedPoiAreaClasses = {
-    'park',
-    'garden',
-    'nature_reserve',
-    'national_park',
-    'forest',
-    'wood',
-    'water',
-    'lake',
-    'beach',
-    'wetland',
-    'grass',
-    'village_green',
-    'recreation_ground',
-    'cemetery',
-    'reservoir',
-    'marina',
-    'building',
-  };
-
-  /// Converts a named rendered point or area into a Strasse place.
-  /// Polygon hits use the actual tap coordinate so that a park opens from any point inside its shape.
+  /// Convertit la feature réellement touchée en fiche lieu, quel que soit son schéma OSM.
+  /// Les surfaces et les lignes utilisent le point du toucher ; les points conservent leur position réelle.
   static Place? placeFromRenderedFeature(Object? feature, {GeoPoint? tappedPoint}) {
     if (feature is! Map) return null;
-    final properties = feature['properties'];
-    final geometry = feature['geometry'];
-    if (properties is! Map || geometry is! Map) return null;
-
-    final sourceLayer = feature['sourceLayer'] ?? feature['source-layer'];
-    final layer = feature['layer'];
-    final layerId = layer is Map ? layer['id'] : null;
-    final layerName = '${sourceLayer ?? layerId ?? ''}'.toLowerCase();
-    final cls = properties['class'] is String ? (properties['class'] as String).toLowerCase() : '';
-    final sub = properties['subclass'] is String ? (properties['subclass'] as String) : null;
-    final normalizedSub = sub?.toLowerCase() ?? '';
-    final isPoiLayer = layerName.contains('poi') ||
-        layerName.contains('amenit') ||
-        layerName.contains('shop') ||
-        layerName.contains('tourism') ||
-        layerName.contains('transit') ||
-        layerName.contains('park') ||
-        layerName.contains('water') ||
-        layerName.contains('landuse') ||
-        layerName.contains('landcover') ||
-        layerName.contains('natural') ||
-        layerName.contains('leisure') ||
-        layerName.contains('historic') ||
-        layerName.contains('building');
-    final osmTagKey = const [
-      'amenity', 'shop', 'tourism', 'leisure', 'historic', 'healthcare',
-      'office', 'craft', 'club', 'sport', 'railway', 'public_transport',
-      'aeroway', 'natural', 'man_made', 'emergency', 'place', 'building',
-      'landuse', 'landcover', 'waterway', 'barrier', 'military',
-    ].firstWhere(
-      (key) => properties[key] is String && (properties[key] as String).trim().isNotEmpty,
-      orElse: () => '',
-    );
-    if (!isPoiLayer && !_renderedPoiClasses.contains(cls) && osmTagKey.isEmpty) return null;
-
-    final geometryType = geometry['type'];
-    double lat;
-    double lon;
-    if (geometryType == 'Point') {
-      final coordinates = geometry['coordinates'];
-      if (coordinates is! List || coordinates.length < 2 || coordinates[0] is! num || coordinates[1] is! num) return null;
-      lon = (coordinates[0] as num).toDouble();
-      lat = (coordinates[1] as num).toDouble();
-    } else if (geometryType == 'Polygon' || geometryType == 'MultiPolygon') {
-      final isNamedArea = _renderedPoiAreaClasses.contains(normalizedSub) ||
-          _renderedPoiAreaClasses.contains(cls) ||
-          {'leisure', 'natural', 'historic', 'landuse', 'landcover', 'waterway', 'building', 'aeroway', 'military', 'man_made'}.contains(cls) ||
-          osmTagKey == 'building' ||
-          layerName.contains('park') ||
-          layerName.contains('water') ||
-          layerName.contains('landuse') ||
-          layerName.contains('landcover') ||
-          layerName.contains('building');
-      if (!isNamedArea || tappedPoint == null) return null;
-      lat = tappedPoint.lat;
-      lon = tappedPoint.lon;
-    } else {
+    final rawProperties = feature['properties'];
+    if (rawProperties is! Map) return null;
+    final properties = Map<String, dynamic>.from(rawProperties);
+    final rawGeometry = feature['geometry'];
+    final geometry = rawGeometry is Map ? rawGeometry : const <String, dynamic>{};
+    final rawLayer = feature['layer'];
+    final layerId = rawLayer is Map ? rawLayer['id']?.toString() ?? '' : '';
+    final sourceLayer = (feature['sourceLayer'] ?? feature['source-layer'] ?? '').toString().toLowerCase();
+    final layerName = layerId.toLowerCase();
+    final descriptor = '$sourceLayer $layerName';
+    String? valueFor(List<String> keys) {
+      for (final key in keys) {
+        final value = properties[key];
+        if (value is String && value.trim().isNotEmpty) return value.trim();
+      }
       return null;
     }
 
-    if (!lat.isFinite || !lon.isFinite || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
-
-    final nameCandidates = [
-      properties['name:fr'],
-      properties['name'],
-      properties['name:en'],
-      properties['name:latin'],
-      properties['name:de'],
-      properties['official_name'],
-      properties['brand'],
+    final name = valueFor(const [
+      'name:fr', 'name_fr', 'name', 'name:en', 'name_en', 'name:latin',
+      'official_name', 'brand', 'housename',
+    ]);
+    const tagKeys = [
+      'amenity', 'shop', 'tourism', 'leisure', 'healthcare', 'office', 'craft',
+      'club', 'sport', 'railway', 'public_transport', 'aeroway', 'natural',
+      'man_made', 'emergency', 'historic', 'place', 'building', 'landuse',
+      'landcover', 'waterway', 'barrier', 'military', 'highway', 'route', 'wetland',
     ];
-    final categoryKey = osmTagKey.isNotEmpty ? osmTagKey : (cls.isNotEmpty && sub != null ? cls : '');
-    final taggedValue = osmTagKey.isNotEmpty ? '${properties[osmTagKey]}' : (sub ?? '');
-    final tagLabel = categoryKey.isEmpty
-        ? ''
-        : (Place.categoryLabel(categoryKey, taggedValue) ??
-            '${categoryKey.replaceAll('_', ' ')}: ${taggedValue.replaceAll('_', ' ')}');
-    final name = nameCandidates.whereType<String>().map((value) => value.trim()).firstWhere(
-          (value) => value.isNotEmpty,
-          // Class/subclass in vector tiles is enough to identify an unnamed POI point.
-          // Unnamed polygons and generic features remain non-selectable.
-          orElse: () => geometryType == 'Point' && categoryKey.isNotEmpty ? tagLabel : '',
-        );
-    if (name.isEmpty) return null;
+    String? tagKey;
+    String? tagValue;
+    for (final key in tagKeys) {
+      final value = properties[key];
+      if (value is String && value.trim().isNotEmpty) {
+        tagKey = key;
+        tagValue = value.trim();
+        break;
+      }
+    }
+    final kind = valueFor(const ['subclass', 'kind', 'class', 'type']);
+    if (tagValue == null && kind != null) {
+      if (sourceLayer == 'sites') {
+        tagKey = 'amenity';
+        tagValue = kind;
+      } else if (sourceLayer == 'land' || sourceLayer == 'park') {
+        tagKey = const ['forest', 'grass', 'meadow', 'scrub', 'wetland'].contains(kind) ? 'landcover' : 'leisure';
+        tagValue = kind;
+      } else if (sourceLayer == 'streets' || sourceLayer == 'street_labels' || sourceLayer == 'transportation' || sourceLayer == 'transportation_name') {
+        tagKey = 'highway';
+        tagValue = kind;
+      } else if (sourceLayer == 'pois' || sourceLayer == 'public_transport') {
+        tagKey = 'amenity';
+        tagValue = kind;
+      } else {
+        tagKey = properties['class'] is String ? 'amenity' : 'feature';
+        tagValue = kind;
+      }
+    }
 
-    final id = feature['id']?.toString();
-    final stableId = id == null || id.isEmpty ? '${lat.toStringAsFixed(6)},${lon.toStringAsFixed(6)}' : id;
+    String? kindLabel() {
+      if (tagValue != null) return Place.categoryLabel(tagKey ?? '', tagValue);
+      if (sourceLayer == 'buildings' || sourceLayer == 'building' || descriptor.contains('building')) return 'Bâtiment';
+      if (sourceLayer == 'sites') return 'Établissement';
+      if (sourceLayer == 'land' || sourceLayer == 'park' || descriptor.contains('park')) return 'Espace naturel';
+      if (sourceLayer == 'pois' || sourceLayer == 'poi' || descriptor.contains('poi')) return 'Lieu';
+      if (sourceLayer == 'public_transport' || descriptor.contains('transit')) return 'Arrêt de transport';
+      if (sourceLayer == 'streets' || sourceLayer == 'street_labels' || sourceLayer == 'transportation' || sourceLayer == 'transportation_name') return 'Voie';
+      if (sourceLayer == 'place_labels' || sourceLayer == 'place') return 'Lieu habité';
+      if (sourceLayer.contains('water')) return 'Élément hydrographique';
+      return null;
+    }
+
+    final category = kindLabel();
+    const knownLayers = {
+      'poi', 'pois', 'park', 'land', 'sites', 'buildings', 'building',
+      'streets', 'street_labels', 'street_polygons', 'street_polygons_labels',
+      'transportation', 'transportation_name', 'place', 'place_labels',
+      'public_transport', 'water', 'water_polygons', 'water_lines', 'waterway', 'addresses',
+    };
+    final recognized = name != null || tagValue != null || knownLayers.contains(sourceLayer) ||
+        knownLayers.any((layer) => layerName.contains(layer));
+    if (!recognized) return null;
+
+    final geometryType = geometry['type']?.toString();
+    GeoPoint? point;
+    if (geometryType == 'Point') {
+      final coordinates = geometry['coordinates'];
+      if (coordinates is List && coordinates.length >= 2 && coordinates[0] is num && coordinates[1] is num) {
+        point = GeoPoint((coordinates[1] as num).toDouble(), (coordinates[0] as num).toDouble());
+      }
+    }
+    point ??= tappedPoint;
+    if (point == null || !point.lat.isFinite || !point.lon.isFinite ||
+        point.lat < -90 || point.lat > 90 || point.lon < -180 || point.lon > 180) return null;
+
+    final title = name ?? category ?? 'Élément cartographique';
+    final featureId = feature['id']?.toString() ?? properties['osm_id']?.toString();
+    final stableId = featureId == null || featureId.isEmpty
+        ? '$sourceLayer:${title.toLowerCase()}:${point.lat.toStringAsFixed(6)},${point.lon.toStringAsFixed(6)}'
+        : '$sourceLayer:$featureId';
+    final street = valueFor(const ['addr:street', 'street']);
+    final houseNumber = valueFor(const ['addr:housenumber', 'housenumber']);
+    final address = [if (street != null) street, if (houseNumber != null) houseNumber].join(' ');
     return Place(
       id: 'map:$stableId',
-      name: name,
-      point: GeoPoint(lat, lon),
-      category: sub ?? (osmTagKey.isNotEmpty ? '${properties[osmTagKey]}' : (cls.isEmpty ? null : cls)),
+      name: title,
+      point: point,
+      address: address.isEmpty ? null : address,
+      category: category,
+      phone: valueFor(const ['phone', 'contact:phone']),
+      website: valueFor(const ['website', 'contact:website']),
+      openingHours: valueFor(const ['opening_hours']),
+      description: valueFor(const ['description']),
       source: 'map',
     );
   }
@@ -630,13 +609,16 @@ class StrasseMapController {
       final ordered = found.toList();
       ordered.sort((a, b) {
         int priority(Object? feature) {
-          if (feature is! Map) return 4;
+          if (feature is! Map) return 9;
           final layer = feature['layer'];
-          final id = (layer is Map ? layer['id'] : null)?.toString() ?? '';
-          if (id.contains('poi-dot')) return 0;
-          if (id.contains('poi-label')) return 1;
-          if (id.contains('transit')) return 2;
-          return 3;
+          final id = (layer is Map ? layer['id'] : null)?.toString().toLowerCase() ?? '';
+          final sourceLayer = (feature['sourceLayer'] ?? feature['source-layer'] ?? '').toString().toLowerCase();
+          if (id.contains('poi-badge') || id.contains('poi-dot') || id.contains('poi-label') || sourceLayer == 'poi' || sourceLayer == 'pois') return 0;
+          if (id.contains('site') || id.contains('transit') || sourceLayer == 'sites' || sourceLayer == 'public_transport') return 1;
+          if (sourceLayer == 'park' || sourceLayer == 'land') return 2;
+          if (sourceLayer == 'building' || sourceLayer == 'buildings') return 3;
+          if (sourceLayer.contains('transportation') || sourceLayer.contains('street')) return 4;
+          return 5;
         }
         return priority(a).compareTo(priority(b));
       });

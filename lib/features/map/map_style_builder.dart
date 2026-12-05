@@ -157,6 +157,15 @@ class MapPalette {
 ///
 /// Le style est généré par le code : couleurs, densité, bâtiments, points d'intérêt, transports et pistes cyclables
 /// répondent aux réglages de l'utilisateur. Sans serveur de tuiles configuré, il ne contient que le fond de carte.
+enum MapVectorSchema { openMapTiles, shortbread }
+
+class MapProviderStyleSources {
+  const MapProviderStyleSources({required this.schema, this.vectorSource, this.rasterSource});
+  final MapVectorSchema schema;
+  final Map<String, dynamic>? vectorSource;
+  final Map<String, dynamic>? rasterSource;
+}
+
 class MapStyleBuilder {
   const MapStyleBuilder._();
 
@@ -167,6 +176,9 @@ class MapStyleBuilder {
     required String glyphsUrl,
     required String font,
     String attribution = '',
+    MapVectorSchema schema = MapVectorSchema.openMapTiles,
+    Map<String, dynamic>? vectorSourceDefinition,
+    Map<String, dynamic>? rasterSourceDefinition,
   }) =>
       jsonEncode(buildMap(
         palette: palette,
@@ -175,6 +187,9 @@ class MapStyleBuilder {
         glyphsUrl: glyphsUrl,
         font: font,
         attribution: attribution,
+        schema: schema,
+        vectorSourceDefinition: vectorSourceDefinition,
+        rasterSourceDefinition: rasterSourceDefinition,
       ));
 
   static Map<String, dynamic> buildMap({
@@ -184,16 +199,26 @@ class MapStyleBuilder {
     required String glyphsUrl,
     required String font,
     String attribution = '',
+    MapVectorSchema schema = MapVectorSchema.openMapTiles,
+    Map<String, dynamic>? vectorSourceDefinition,
+    Map<String, dynamic>? rasterSourceDefinition,
   }) {
     final p = palette;
-    final hasTiles = tilesUrl.trim().isNotEmpty;
+    final hasTiles = vectorSourceDefinition != null || tilesUrl.trim().isNotEmpty;
     final density = settings.mapDensity; // 0 épuré, 1 normal, 2 détaillé
     final labelShift = const [1.0, 0.0, -1.0][density];
     final fonts = [font];
     final w = p.roadWidthFactor;
 
     Map<String, dynamic> source() {
-      final attr = ['© OpenStreetMap contributors', if (attribution.isNotEmpty) attribution].join(' · ');
+      final attr = ['© OpenStreetMap contributors', if (attribution.trim().isNotEmpty) attribution.trim()].join(' · ');
+      if (vectorSourceDefinition != null) {
+        final external = Map<String, dynamic>.from(vectorSourceDefinition);
+        final existing = external['attribution']?.toString().trim() ?? '';
+        external['type'] = 'vector';
+        external['attribution'] = [existing, attr].where((value) => value.isNotEmpty).toSet().join(' · ');
+        return external;
+      }
       if (tilesUrl.contains('{z}')) {
         return {'type': 'vector', 'tiles': [tilesUrl], 'minzoom': 0, 'maxzoom': 14, 'attribution': attr};
       }
@@ -232,7 +257,11 @@ class MapStyleBuilder {
       },
     ];
 
-    if (hasTiles) {
+    if (hasTiles && schema == MapVectorSchema.shortbread) {
+      layers.addAll(_shortbreadLayers(palette: p, settings: settings, font: font, labelShift: labelShift));
+    }
+
+    if (hasTiles && schema == MapVectorSchema.openMapTiles) {
       layers.addAll([
         {
           'id': 'landcover',
@@ -381,9 +410,9 @@ class MapStyleBuilder {
             'source': 'strasse',
             'source-layer': 'poi',
             'minzoom': 14.5 + labelShift,
-            'filter': ['<=', ['get', 'rank'], density == 0 ? 8 : (density == 1 ? 20 : 50)],
+            'filter': ['any', ['!', ['has', 'rank']], ['<=', ['get', 'rank'], density == 0 ? 8 : (density == 1 ? 20 : 50)]],
             'layout': {
-              'icon-image': PoiBadges.iconExpression(),
+              'icon-image': PoiBadges.iconExpression(fields: const ['subclass', 'class', 'amenity', 'shop', 'tourism', 'leisure', 'railway', 'public_transport']),
               'icon-size': ['interpolate', ['linear'], ['zoom'], 14.5, 0.5, 17, 0.62, 19, 0.78],
               'icon-padding': 3,
               'icon-allow-overlap': false,
@@ -395,7 +424,7 @@ class MapStyleBuilder {
             'source': 'strasse',
             'source-layer': 'poi',
             'minzoom': 16 + labelShift,
-            'filter': ['<=', ['get', 'rank'], density == 0 ? 8 : (density == 1 ? 20 : 50)],
+            'filter': ['any', ['!', ['has', 'rank']], ['<=', ['get', 'rank'], density == 0 ? 8 : (density == 1 ? 20 : 50)]],
             'layout': {
               'text-field': ['coalesce', ['get', 'name:fr'], ['get', 'name']],
               'text-font': fonts,
@@ -411,6 +440,21 @@ class MapStyleBuilder {
             },
           },
         ]);
+      }
+
+      if (settings.showPoi) {
+        layers.add({
+          'id': 'park-poi-badges',
+          'type': 'symbol',
+          'source': 'strasse',
+          'source-layer': 'park',
+          'minzoom': 14 + labelShift,
+          'layout': {
+            'icon-image': PoiBadges.iconExpression(fields: const ['subclass', 'class', 'kind']),
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.48, 17, 0.6, 19, 0.72],
+            'icon-allow-overlap': false,
+          },
+        });
       }
 
       if (settings.showTransit) {
@@ -468,10 +512,19 @@ class MapStyleBuilder {
     }
 
     final sources = <String, dynamic>{if (hasTiles) 'strasse': source()};
+    if (rasterSourceDefinition != null && rasterSourceDefinition['type'] == 'raster') {
+      sources['provider-raster'] = Map<String, dynamic>.from(rasterSourceDefinition);
+      layers.insert(1, {
+        'id': 'provider-raster-base',
+        'type': 'raster',
+        'source': 'provider-raster',
+        'paint': {'raster-fade-duration': 150},
+      });
+    }
     if (settings.showSatellite) {
       // Vue satellite : on retire les aplats vectoriels (végétation, eau, bâtiments) et on garde routes, noms et repères
       // par-dessus l'imagerie. Sentinel-2 (monde, ~10 m) sert de fond ; l'orthophoto IGN (~20 cm, France) la recouvre.
-      const flat = {'landcover', 'wood', 'park', 'water', 'waterway', 'building', 'building-3d'};
+      const flat = {'landcover', 'wood', 'park', 'water', 'waterway', 'building', 'building-3d', 'shortbread-ocean', 'shortbread-water', 'shortbread-water-lines', 'shortbread-land', 'shortbread-site-fill', 'shortbread-buildings'};
       layers.removeWhere((l) => flat.contains(l['id']));
       sources['sat-world'] = {
         'type': 'raster',
@@ -504,184 +557,217 @@ class MapStyleBuilder {
     };
   }
 
-  /// Adapte un style MapLibre externe à l'identité Strasse sans remplacer ses sources de données.
-  /// Les URL relatives sont résolues avant l'injection du document JSON dans MapLibre.
-  static String restyleExternal({
+  /// Construit un style Strasse en ne réutilisant du style fournisseur que ses sources de données.
+  static String buildFromProviderStyle({
     required Map<String, dynamic> sourceStyle,
     required Uri baseUri,
     required MapPalette palette,
     required AppSettings settings,
+    required String glyphsUrl,
+    required String font,
+    String attribution = '',
+    String fallbackTilesUrl = '',
   }) {
-    final style = Map<String, dynamic>.from(jsonDecode(jsonEncode(sourceStyle)) as Map);
+    final selected = sourcesFromProviderStyle(sourceStyle, baseUri);
+    return build(
+      palette: palette,
+      settings: settings,
+      tilesUrl: selected.vectorSource == null ? fallbackTilesUrl : '',
+      glyphsUrl: glyphsUrl,
+      font: font,
+      attribution: attribution,
+      schema: selected.schema,
+      vectorSourceDefinition: selected.vectorSource,
+      rasterSourceDefinition: selected.vectorSource == null ? selected.rasterSource : null,
+    );
+  }
 
+  /// Extrait une source vectorielle et détecte son schéma OSM à partir des couches du style fournisseur.
+  static MapProviderStyleSources sourcesFromProviderStyle(Map<String, dynamic> style, Uri baseUri) {
+    final rawSources = style['sources'];
+    if (rawSources is! Map) return const MapProviderStyleSources(schema: MapVectorSchema.openMapTiles);
+    final rawLayers = style['layers'];
+    final layerSources = <String, List<String>>{};
+    if (rawLayers is List) {
+      for (final layer in rawLayers) {
+        if (layer is! Map) continue;
+        final sourceId = layer['source']?.toString();
+        final layerName = layer['source-layer']?.toString();
+        if (sourceId == null || layerName == null || layerName.isEmpty) continue;
+        layerSources.putIfAbsent(sourceId, () => <String>[]).add(layerName);
+      }
+    }
     String resolveResource(String raw) {
       final value = raw.trim();
-      if (value.isEmpty ||
-          value.startsWith('http://') ||
-          value.startsWith('https://') ||
-          value.startsWith('data:') ||
-          value.startsWith('blob:') ||
-          value.startsWith('mapbox:')) {
-        return value;
-      }
+      if (value.isEmpty || value.startsWith('http://') || value.startsWith('https://') ||
+          value.startsWith('data:') || value.startsWith('blob:') || value.startsWith('mapbox:')) return value;
       final protected = value.replaceAll('{', '%7B').replaceAll('}', '%7D');
       return baseUri.resolve(protected).toString().replaceAll('%7B', '{').replaceAll('%7D', '}');
     }
-
-    final glyphs = style['glyphs'];
-    if (glyphs is String) style['glyphs'] = resolveResource(glyphs);
-    final sprite = style['sprite'];
-    if (sprite is String) {
-      style['sprite'] = resolveResource(sprite);
-    } else if (sprite is List) {
-      style['sprite'] = [
-        for (final item in sprite)
-          if (item is Map)
-            {
-              ...Map<String, dynamic>.from(item),
-              if (item['url'] is String) 'url': resolveResource(item['url'] as String),
-            }
-          else
-            item,
-      ];
+    Map<String, dynamic> resolveSource(Map source) {
+      final resolved = Map<String, dynamic>.from(source);
+      final url = resolved['url'];
+      if (url is String) resolved['url'] = resolveResource(url);
+      final tiles = resolved['tiles'];
+      if (tiles is List) resolved['tiles'] = [for (final tile in tiles) tile is String ? resolveResource(tile) : tile];
+      return resolved;
     }
-
-    final rawSources = style['sources'];
-    if (rawSources is Map) {
-      final sources = <String, dynamic>{};
-      for (final entry in rawSources.entries) {
-        if (entry.value is! Map) {
-          sources[entry.key.toString()] = entry.value;
-          continue;
-        }
-        final source = Map<String, dynamic>.from(entry.value as Map);
-        final sourceUrl = source['url'];
-        if (sourceUrl is String) source['url'] = resolveResource(sourceUrl);
-        final tiles = source['tiles'];
-        if (tiles is List) {
-          source['tiles'] = [
-            for (final tile in tiles) tile is String ? resolveResource(tile) : tile,
-          ];
-        }
-        sources[entry.key.toString()] = source;
+    final vectorEntries = <({Map<String, dynamic> source, int score, List<String> layerNames})>[];
+    Map<String, dynamic>? raster;
+    for (final entry in rawSources.entries) {
+      if (entry.value is! Map) continue;
+      final source = Map<String, dynamic>.from(entry.value as Map);
+      final type = source['type']?.toString();
+      if (type == 'vector') {
+        final names = layerSources[entry.key.toString()] ?? const <String>[];
+        var score = names.length * 10;
+        if (schemaFromLayerNames(names) == MapVectorSchema.shortbread) score += 100;
+        if (names.contains('poi') || names.contains('transportation')) score += 80;
+        vectorEntries.add((source: resolveSource(source), score: score, layerNames: names));
+      } else if (type == 'raster' && raster == null) {
+        raster = resolveSource(source);
       }
-      style['sources'] = sources;
     }
-
-    String color(Color value) => '#' + (value.value & 0xFFFFFF).toRadixString(16).padLeft(6, '0');
-
-    final rawLayers = style['layers'];
-    if (rawLayers is List) {
-      final layers = <dynamic>[];
-      for (final rawLayer in rawLayers) {
-        if (rawLayer is! Map) {
-          layers.add(rawLayer);
-          continue;
-        }
-        final layer = Map<String, dynamic>.from(rawLayer);
-        final id = (layer['id']?.toString() ?? '').toLowerCase();
-        final sourceLayer = (layer['source-layer']?.toString() ?? '').toLowerCase();
-        final descriptor = (id + ' ' + sourceLayer + ' ' + jsonEncode(layer['filter'] ?? '')).toLowerCase();
-        final type = layer['type']?.toString() ?? '';
-
-        final isBuilding = descriptor.contains('building');
-        final isPoi = descriptor.contains('poi') ||
-            descriptor.contains('amenity') ||
-            descriptor.contains('tourism') ||
-            descriptor.contains('shop');
-        final isTransit = descriptor.contains('transit') ||
-            descriptor.contains('railway') ||
-            descriptor.contains('rail') ||
-            descriptor.contains('station') ||
-            descriptor.contains('bus-stop');
-        final isCycleway = descriptor.contains('cycleway') || descriptor.contains('bicycle');
-
-        final hide = (!settings.showBuildings && isBuilding) ||
-            (!settings.showPoi && isPoi) ||
-            (!settings.showTransit && isTransit) ||
-            (!settings.showCycleways && isCycleway);
-        if (hide) {
-          final layout = layer['layout'] is Map
-              ? Map<String, dynamic>.from(layer['layout'] as Map)
-              : <String, dynamic>{};
-          layout['visibility'] = 'none';
-          layer['layout'] = layout;
-        }
-
-        final rawPaint = layer['paint'];
-        if (rawPaint is Map) {
-          final paint = Map<String, dynamic>.from(rawPaint);
-          final isWater = descriptor.contains('water') || descriptor.contains('ocean') || descriptor.contains('river');
-          final isWood = descriptor.contains('wood') || descriptor.contains('forest');
-          final isGreen = descriptor.contains('park') ||
-              descriptor.contains('landcover') ||
-              descriptor.contains('landuse') ||
-              descriptor.contains('grass') ||
-              descriptor.contains('vegetation');
-          final isRail = descriptor.contains('railway') || descriptor.contains('rail');
-          final isPath = descriptor.contains('path') || descriptor.contains('pedestrian') || descriptor.contains('footway');
-          final isMotorway = descriptor.contains('motorway');
-          final isMajorRoad = descriptor.contains('trunk') ||
-              descriptor.contains('primary') ||
-              descriptor.contains('secondary');
-          final isRoadCasing = descriptor.contains('casing') || descriptor.contains('outline');
-          final isRoad = descriptor.contains('road') ||
-              descriptor.contains('highway') ||
-              descriptor.contains('transportation');
-
-          if (type == 'background' && paint.containsKey('background-color')) {
-            paint['background-color'] = color(palette.background);
-          }
-          if (type == 'fill' || type == 'fill-extrusion') {
-            if (isWater && paint.containsKey('fill-color')) {
-              paint['fill-color'] = color(palette.water);
-            } else if (isBuilding) {
-              final key = type == 'fill-extrusion' ? 'fill-extrusion-color' : 'fill-color';
-              if (paint.containsKey(key)) paint[key] = color(palette.building);
-            } else if (isWood && paint.containsKey('fill-color')) {
-              paint['fill-color'] = color(palette.wood);
-            } else if (isGreen && paint.containsKey('fill-color')) {
-              paint['fill-color'] = color(palette.green);
-            }
-          }
-          if (type == 'line') {
-            if (isWater && paint.containsKey('line-color')) {
-              paint['line-color'] = color(palette.water);
-            } else if (isRail && paint.containsKey('line-color')) {
-              paint['line-color'] = color(palette.rail);
-            } else if (isCycleway && paint.containsKey('line-color')) {
-              paint['line-color'] = color(palette.cycleway);
-            } else if (isPath && paint.containsKey('line-color')) {
-              paint['line-color'] = color(palette.path);
-            } else if (isRoad && paint.containsKey('line-color')) {
-              final roadColor = isRoadCasing
-                  ? palette.roadCasing
-                  : isMotorway
-                      ? palette.roadMotorway
-                      : isMajorRoad
-                          ? palette.roadMajor
-                          : palette.roadMinor;
-              paint['line-color'] = color(roadColor);
-            }
-          }
-          if (type == 'symbol') {
-            if (paint.containsKey('text-color')) paint['text-color'] = color(palette.label);
-            if (paint.containsKey('text-halo-color')) paint['text-halo-color'] = color(palette.labelHalo);
-            if (paint.containsKey('text-halo-width')) {
-              final existing = paint['text-halo-width'];
-              if (existing is num && existing < 1.4) paint['text-halo-width'] = 1.4;
-            }
-            if (isPoi && paint.containsKey('icon-color')) paint['icon-color'] = color(palette.poi);
-          }
-          layer['paint'] = paint;
-        }
-        layers.add(layer);
-      }
-      style['layers'] = layers;
+    vectorEntries.sort((a, b) => b.score.compareTo(a.score));
+    if (vectorEntries.isNotEmpty) {
+      final selected = vectorEntries.first;
+      return MapProviderStyleSources(schema: schemaFromLayerNames(selected.layerNames), vectorSource: selected.source);
     }
+    return MapProviderStyleSources(schema: MapVectorSchema.openMapTiles, rasterSource: raster);
+  }
 
-    style['name'] = 'Strasse';
-    return jsonEncode(style);
+  static MapVectorSchema schemaFromLayerNames(Iterable<String> names) {
+    const shortbreadLayers = {'ocean', 'water_polygons', 'water_lines', 'land', 'sites', 'buildings', 'streets', 'street_labels', 'pois', 'public_transport', 'place_labels'};
+    return names.any(shortbreadLayers.contains) ? MapVectorSchema.shortbread : MapVectorSchema.openMapTiles;
+  }
+
+  static MapVectorSchema schemaFromTileJson(Map<String, dynamic> tileJson) {
+    final raw = tileJson['vector_layers'];
+    if (raw is! List) return MapVectorSchema.openMapTiles;
+    return schemaFromLayerNames([for (final item in raw) if (item is Map && item['id'] is String) item['id'] as String]);
+  }
+
+  static List<Map<String, dynamic>> _shortbreadLayers({
+    required MapPalette palette,
+    required AppSettings settings,
+    required String font,
+    required double labelShift,
+  }) {
+    final p = palette;
+    final fonts = [font];
+    final w = p.roadWidthFactor;
+    dynamic width(double z5, double z12, double z16, double z19) => [
+      'interpolate', ['exponential', 1.4], ['zoom'],
+      5, z5 * w, 12, z12 * w, 16, z16 * w, 19, z19 * w,
+    ];
+    List<dynamic> matchKinds(List<String> values) => ['match', ['get', 'kind'], values, true, false];
+    final layers = <Map<String, dynamic>>[
+      {'id': 'shortbread-ocean', 'type': 'fill', 'source': 'strasse', 'source-layer': 'ocean', 'paint': {'fill-color': hex(p.water)}},
+      {'id': 'shortbread-water', 'type': 'fill', 'source': 'strasse', 'source-layer': 'water_polygons', 'paint': {'fill-color': hex(p.water)}},
+      {'id': 'shortbread-water-lines', 'type': 'line', 'source': 'strasse', 'source-layer': 'water_lines', 'paint': {'line-color': hex(p.water), 'line-width': width(0.35, 1.1, 2.8, 7)}},
+      {
+        'id': 'shortbread-land', 'type': 'fill', 'source': 'strasse', 'source-layer': 'land',
+        'paint': {
+          'fill-color': [
+            'match', ['get', 'kind'],
+            ['forest', 'orchard', 'vineyard', 'plant_nursery', 'heath', 'scrub'], hex(p.wood),
+            ['park', 'garden', 'playground', 'grass', 'meadow', 'recreation_ground', 'village_green'], hex(p.green),
+            hex(p.green),
+          ],
+          'fill-opacity': 0.84,
+        },
+      },
+    ];
+    if (settings.showPoi) {
+      layers.addAll([
+        {
+          'id': 'shortbread-land-badges', 'type': 'symbol', 'source': 'strasse', 'source-layer': 'land',
+          'minzoom': 14 + labelShift,
+          'filter': ['in', ['get', 'kind'], ['literal', ['park', 'garden', 'playground', 'golf_course', 'cemetery', 'beach']]],
+          'layout': {'icon-image': PoiBadges.iconExpression(fields: const ['kind']), 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.46, 17, 0.58, 19, 0.7], 'icon-allow-overlap': false},
+        },
+        {
+          'id': 'shortbread-site-fill', 'type': 'fill', 'source': 'strasse', 'source-layer': 'sites', 'minzoom': 14,
+          'paint': {'fill-color': hex(Color.lerp(p.green, p.building, 0.45)!), 'fill-opacity': 0.42, 'fill-outline-color': hex(p.roadCasing)},
+        },
+        {
+          'id': 'shortbread-site-badges', 'type': 'symbol', 'source': 'strasse', 'source-layer': 'sites', 'minzoom': 14,
+          'layout': {'icon-image': PoiBadges.iconExpression(fields: const ['kind']), 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.48, 17, 0.6, 19, 0.72], 'icon-allow-overlap': false},
+        },
+      ]);
+    }
+    if (settings.showBuildings) {
+      layers.addAll([
+        {
+          'id': 'shortbread-buildings', 'type': 'fill', 'source': 'strasse', 'source-layer': 'buildings', 'minzoom': 14,
+          'paint': {'fill-color': hex(p.building), 'fill-opacity': 0.82, 'fill-outline-color': hex(p.roadCasing)},
+        },
+        {
+          'id': 'shortbread-buildings-3d', 'type': 'fill-extrusion', 'source': 'strasse', 'source-layer': 'buildings', 'minzoom': 16,
+          'paint': {'fill-extrusion-color': hex(p.building), 'fill-extrusion-height': 6, 'fill-extrusion-base': 0, 'fill-extrusion-opacity': p.isDark ? 0.85 : 0.7},
+        },
+      ]);
+    }
+    Map<String, dynamic> roadLayer(String id, List<String> kinds, Color color, List<double> widths, {bool casing = false, double minzoom = 0, bool dashed = false}) => {
+      'id': id, 'type': 'line', 'source': 'strasse', 'source-layer': 'streets', 'minzoom': minzoom,
+      'filter': matchKinds(kinds), 'layout': {'line-cap': 'round', 'line-join': 'round'},
+      'paint': {'line-color': hex(casing ? p.roadCasing : color), 'line-width': width(widths[0], widths[1], widths[2], widths[3]), if (dashed) 'line-dasharray': [2, 2]},
+    };
+    final motorway = ['motorway', 'motorway_link'];
+    final major = ['trunk', 'trunk_link', 'primary', 'primary_link'];
+    final secondary = ['secondary', 'secondary_link', 'tertiary', 'tertiary_link'];
+    final minor = ['unclassified', 'residential', 'living_street', 'service', 'busway', 'bus_guideway'];
+    final paths = ['track', 'footway', 'steps', 'path', 'pedestrian'];
+    layers.addAll([
+      roadLayer('shortbread-road-path', paths, p.path, [0.2, 0.6, 1.2, 2.5], minzoom: 12, dashed: true),
+      roadLayer('shortbread-road-minor-casing', minor, p.roadMinor, [0.4, 1.6, 6, 22], casing: true, minzoom: 11),
+      roadLayer('shortbread-road-minor', minor, p.roadMinor, [0.3, 1.2, 4.6, 18], minzoom: 11),
+      roadLayer('shortbread-road-secondary-casing', secondary, p.roadMajor, [0.6, 2.6, 8, 26], casing: true, minzoom: 9),
+      roadLayer('shortbread-road-secondary', secondary, p.roadMajor, [0.4, 2, 6.4, 22], minzoom: 9),
+      roadLayer('shortbread-road-major-casing', major, p.roadMajor, [0.8, 3.2, 9, 28], casing: true, minzoom: 6),
+      roadLayer('shortbread-road-major', major, p.roadMajor, [0.6, 2.6, 7.4, 24], minzoom: 6),
+      roadLayer('shortbread-road-motorway-casing', motorway, p.roadMotorway, [1, 3.6, 10, 30], casing: true, minzoom: 4),
+      roadLayer('shortbread-road-motorway', motorway, p.roadMotorway, [0.8, 3, 8, 26], minzoom: 4),
+      {
+        'id': 'shortbread-rail', 'type': 'line', 'source': 'strasse', 'source-layer': 'streets', 'minzoom': 8,
+        'filter': ['==', ['get', 'rail'], true],
+        'paint': {'line-color': hex(p.rail), 'line-width': width(0.5, 1.2, 2.2, 4), 'line-dasharray': [3, 2]},
+      },
+      {
+        'id': 'shortbread-road-labels', 'type': 'symbol', 'source': 'strasse', 'source-layer': 'street_labels', 'minzoom': 13 + labelShift,
+        'layout': {'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name_fr'], ['get', 'name:fr'], ['get', 'name']], 'text-font': fonts, 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 9, 18, 13], 'text-letter-spacing': 0.02},
+        'paint': {'text-color': hex(p.label), 'text-halo-color': hex(p.labelHalo), 'text-halo-width': 1.6},
+      },
+      {
+        'id': 'shortbread-place-labels', 'type': 'symbol', 'source': 'strasse', 'source-layer': 'place_labels', 'minzoom': 4,
+        'layout': {'text-field': ['coalesce', ['get', 'name_fr'], ['get', 'name:fr'], ['get', 'name']], 'text-font': fonts, 'text-size': ['interpolate', ['linear'], ['zoom'], 4, 10, 10, 18, 15, 22], 'text-max-width': 8},
+        'paint': {'text-color': hex(p.label), 'text-halo-color': hex(p.labelHalo), 'text-halo-width': 1.8},
+      },
+    ]);
+    if (settings.showCycleways) layers.add(roadLayer('shortbread-cycleways', ['cycleway'], p.cycleway, [0.8, 1.6, 2.6, 4], minzoom: 12, dashed: true));
+    if (settings.showPoi) {
+      layers.addAll([
+        {
+          'id': 'shortbread-poi-badges', 'type': 'symbol', 'source': 'strasse', 'source-layer': 'pois', 'minzoom': 14 + labelShift,
+          'layout': {
+            'icon-image': PoiBadges.iconExpression(fields: const ['amenity', 'leisure', 'tourism', 'shop', 'historic', 'man_made', 'emergency', 'highway', 'office', 'kind']),
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.48, 17, 0.62, 19, 0.78], 'icon-padding': 3, 'icon-allow-overlap': false,
+          },
+        },
+        {
+          'id': 'shortbread-poi-labels', 'type': 'symbol', 'source': 'strasse', 'source-layer': 'pois', 'minzoom': 16 + labelShift,
+          'layout': {'text-field': ['coalesce', ['get', 'name_fr'], ['get', 'name:fr'], ['get', 'name']], 'text-font': fonts, 'text-size': 11, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-optional': true},
+          'paint': {'text-color': hex(p.label), 'text-halo-color': hex(p.labelHalo), 'text-halo-width': 1.4},
+        },
+      ]);
+    }
+    if (settings.showTransit) {
+      layers.add({
+        'id': 'shortbread-transit-badges', 'type': 'symbol', 'source': 'strasse', 'source-layer': 'public_transport', 'minzoom': 13 + labelShift,
+        'layout': {'icon-image': PoiBadges.iconExpression(fields: const ['kind']), 'icon-size': ['interpolate', ['linear'], ['zoom'], 13, 0.48, 17, 0.62, 19, 0.76], 'icon-allow-overlap': false},
+      });
+    }
+    return layers;
   }
 
 }

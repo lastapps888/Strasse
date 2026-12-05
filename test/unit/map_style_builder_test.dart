@@ -5,132 +5,101 @@ import 'package:strasse/features/map/map_style_builder.dart';
 import 'package:strasse/features/settings/settings_model.dart';
 
 void main() {
-  group('External map style theming', () {
-    final sourceStyle = <String, dynamic>{
-      'version': 8,
-      'name': 'Provider style',
-      'glyphs': '../fonts/{fontstack}/{range}.pbf',
-      'sprite': '../sprites/sprite',
-      'sources': {
-        'vector': {
-          'type': 'vector',
-          'url': '../tiles/planet.json',
-          'tiles': ['../tiles/{z}/{x}/{y}.pbf'],
-        },
-      },
-      'layers': [
-        {
-          'id': 'background',
-          'type': 'background',
-          'paint': {'background-color': '#000000'},
-        },
-        {
-          'id': 'water',
-          'type': 'fill',
-          'source-layer': 'water',
-          'paint': {'fill-color': '#0000ff'},
-        },
-        {
-          'id': 'park',
-          'type': 'fill',
-          'source-layer': 'park',
-          'paint': {'fill-color': '#00ff00'},
-        },
-        {
-          'id': 'building',
-          'type': 'fill',
-          'source-layer': 'building',
-          'paint': {'fill-color': '#888888'},
-        },
-        {
-          'id': 'road-motorway',
-          'type': 'line',
-          'source-layer': 'transportation',
-          'filter': ['==', ['get', 'class'], 'motorway'],
-          'paint': {'line-color': '#ff0000'},
-        },
-        {
-          'id': 'road-label',
-          'type': 'symbol',
-          'source-layer': 'transportation_name',
-          'layout': {'text-field': ['get', 'name']},
-          'paint': {'text-color': '#000000', 'text-halo-color': '#ffffff', 'text-halo-width': 0.5},
-        },
-        {
-          'id': 'poi-labels',
-          'type': 'symbol',
-          'source-layer': 'poi',
-          'layout': {'text-field': ['get', 'name']},
-          'paint': {'text-color': '#000000'},
-        },
-        {
-          'id': 'cycleway',
-          'type': 'line',
-          'source-layer': 'transportation',
-          'filter': ['==', ['get', 'subclass'], 'cycleway'],
-          'paint': {'line-color': '#00ff00'},
-        },
-      ],
-    };
-
-    test('preserves external sources and resolves relative resources before local loading', () {
-      final output = MapStyleBuilder.restyleExternal(
-        sourceStyle: sourceStyle,
-        baseUri: Uri.parse('https://tiles.example/assets/styles/main.json'),
+  group('Strasse map style across data providers', () {
+    test('uses OpenMapTiles data but never copies the provider style layers', () {
+      final providerStyle = <String, dynamic>{
+        'version': 8,
+        'sources': {'openmaptiles': {'type': 'vector', 'url': '../tiles/planet.json'}},
+        'layers': [
+          {'id': 'provider-background', 'type': 'background'},
+          {'id': 'provider-poi', 'type': 'symbol', 'source': 'openmaptiles', 'source-layer': 'poi'},
+          {'id': 'provider-road', 'type': 'line', 'source': 'openmaptiles', 'source-layer': 'transportation'},
+        ],
+      };
+      final style = jsonDecode(MapStyleBuilder.buildFromProviderStyle(
+        sourceStyle: providerStyle,
+        baseUri: Uri.parse('https://tiles.example/styles/liberty/style.json'),
         palette: MapPalette.light,
         settings: const AppSettings(),
-      );
-      final style = jsonDecode(output) as Map<String, dynamic>;
+        glyphsUrl: 'https://fonts.example/{fontstack}/{range}.pbf',
+        font: 'Noto Sans Regular',
+        attribution: 'Provider attribution',
+      )) as Map<String, dynamic>;
       final sources = style['sources'] as Map<String, dynamic>;
-      final vector = sources['vector'] as Map<String, dynamic>;
-
+      final vector = sources['strasse'] as Map<String, dynamic>;
+      final ids = ((style['layers'] as List).cast<Map<String, dynamic>>()).map((layer) => layer['id']).toList();
       expect(style['name'], 'Strasse');
-      expect(style['glyphs'], 'https://tiles.example/assets/fonts/{fontstack}/{range}.pbf');
-      expect(style['sprite'], 'https://tiles.example/assets/sprites/sprite');
-      expect(vector['url'], 'https://tiles.example/assets/tiles/planet.json');
-      expect((vector['tiles'] as List).single, 'https://tiles.example/assets/tiles/{z}/{x}/{y}.pbf');
+      expect(vector['type'], 'vector');
+      expect(vector['url'], 'https://tiles.example/tiles/planet.json');
+      expect(vector['attribution'], contains('Provider attribution'));
+      expect(style['glyphs'], 'https://fonts.example/{fontstack}/{range}.pbf');
+      expect(ids, contains('road-labels'));
+      expect(ids, contains('poi-dots'));
+      expect(ids, isNot(contains('provider-background')));
+      expect(ids, isNot(contains('provider-poi')));
+      expect(ids, isNot(contains('provider-road')));
     });
 
-    test('applies the Strasse palette to background, water, parks, buildings and roads', () {
-      final output = MapStyleBuilder.restyleExternal(
-        sourceStyle: sourceStyle,
-        baseUri: Uri.parse('https://tiles.example/style.json'),
+    test('detects Shortbread and builds Strasse road, POI, school and park layers', () {
+      final providerStyle = <String, dynamic>{
+        'version': 8,
+        'sources': {'osm-shortbread': {'type': 'vector', 'url': 'https://tiles.example/shortbread/tiles.json'}},
+        'layers': [
+          for (final sourceLayer in const ['streets', 'street_labels', 'land', 'sites', 'buildings', 'pois', 'public_transport', 'place_labels'])
+            {'id': 'provider-$sourceLayer', 'type': 'line', 'source': 'osm-shortbread', 'source-layer': sourceLayer},
+        ],
+      };
+      final style = jsonDecode(MapStyleBuilder.buildFromProviderStyle(
+        sourceStyle: providerStyle,
+        baseUri: Uri.parse('https://tiles.example/styles/colorful/style.json'),
         palette: MapPalette.light,
         settings: const AppSettings(),
-      );
-      final style = jsonDecode(output) as Map<String, dynamic>;
-      final layers = (style['layers'] as List).cast<Map<String, dynamic>>();
-      final paintFor = (String id) => layers.singleWhere((layer) => layer['id'] == id)['paint'] as Map<String, dynamic>;
-
-      expect(paintFor('background')['background-color'], '#f6f7f4');
-      expect(paintFor('water')['fill-color'], '#b7d7e8');
-      expect(paintFor('park')['fill-color'], '#e0ebd8');
-      expect(paintFor('building')['fill-color'], '#e7e9e5');
-      expect(paintFor('road-motorway')['line-color'], '#ebcb9d');
-      expect(paintFor('road-label')['text-color'], '#3d4549');
-      expect(paintFor('road-label')['text-halo-width'], 1.4);
+        glyphsUrl: '',
+        font: 'Noto Sans Regular',
+      )) as Map<String, dynamic>;
+      final ids = ((style['layers'] as List).cast<Map<String, dynamic>>()).map((layer) => layer['id']).toSet();
+      expect(ids, contains('shortbread-road-labels'));
+      expect(ids, contains('shortbread-poi-badges'));
+      expect(ids, contains('shortbread-site-badges'));
+      expect(ids, contains('shortbread-land-badges'));
+      expect(ids, contains('shortbread-buildings'));
+      expect(MapStyleBuilder.sourcesFromProviderStyle(
+        providerStyle,
+        Uri.parse('https://tiles.example/styles/colorful/style.json'),
+      ).schema, MapVectorSchema.shortbread);
     });
 
-    test('hides disabled detail layers without hiding road labels', () {
-      final output = MapStyleBuilder.restyleExternal(
-        sourceStyle: sourceStyle,
-        baseUri: Uri.parse('https://tiles.example/style.json'),
+    test('uses a raster provider as the base and overlays Strasse vector data', () {
+      final providerStyle = <String, dynamic>{
+        'version': 8,
+        'sources': {'imagery': {'type': 'raster', 'tiles': ['../raster/{z}/{x}/{y}.jpg'], 'tileSize': 256}},
+        'layers': [{'id': 'provider-imagery', 'type': 'raster', 'source': 'imagery'}],
+      };
+      final style = jsonDecode(MapStyleBuilder.buildFromProviderStyle(
+        sourceStyle: providerStyle,
+        baseUri: Uri.parse('https://tiles.example/styles/imagery/style.json'),
         palette: MapPalette.light,
-        settings: const AppSettings(
-          showBuildings: false,
-          showPoi: false,
-          showTransit: false,
-          showCycleways: false,
-        ),
-      );
-      final style = jsonDecode(output) as Map<String, dynamic>;
-      final layers = (style['layers'] as List).cast<Map<String, dynamic>>();
-      final layoutFor = (String id) => layers.singleWhere((layer) => layer['id'] == id)['layout'] as Map<String, dynamic>;
+        settings: const AppSettings(),
+        glyphsUrl: '',
+        font: 'Noto Sans Regular',
+        fallbackTilesUrl: 'https://tiles.openfreemap.org/planet',
+      )) as Map<String, dynamic>;
+      final sources = style['sources'] as Map<String, dynamic>;
+      final raster = sources['provider-raster'] as Map<String, dynamic>;
+      final vector = sources['strasse'] as Map<String, dynamic>;
+      final ids = ((style['layers'] as List).cast<Map<String, dynamic>>()).map((layer) => layer['id']).toList();
+      expect(raster['tiles'], ['https://tiles.example/styles/raster/{z}/{x}/{y}.jpg']);
+      expect(vector['url'], 'https://tiles.openfreemap.org/planet');
+      expect(ids.indexOf('provider-raster-base'), lessThan(ids.indexOf('road-minor')));
+    });
 
-      expect(layoutFor('building')['visibility'], 'none');
-      expect(layoutFor('poi-labels')['visibility'], 'none');
-      expect(layoutFor('cycleway')['visibility'], 'none');
-      expect(layoutFor('road-label')['visibility'], isNot('none'));
+    test('detects Shortbread from TileJSON vector_layers', () {
+      expect(
+        MapStyleBuilder.schemaFromTileJson({
+          'vector_layers': [{'id': 'streets'}, {'id': 'pois'}, {'id': 'sites'}],
+        }),
+        MapVectorSchema.shortbread,
+      );
     });
   });
 }

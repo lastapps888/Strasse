@@ -25,10 +25,10 @@ void main() {
       expect(makeResolver().mapCandidates().map((p) => p.id), ['openfreemap', 'versatiles-demo']);
     });
 
-    test('keeps the explicitly selected style first', () {
+    test('keeps the selected data provider first and retains a different data fallback', () {
       expect(
-        makeResolver(selections: const {'tiles': 'openfreemap-liberty'}).mapCandidates().map((p) => p.id),
-        ['openfreemap-liberty', 'openfreemap', 'versatiles-demo'],
+        makeResolver(selections: const {'tiles': 'versatiles-demo'}).mapCandidates().map((p) => p.id),
+        ['versatiles-demo', 'openfreemap'],
       );
     });
 
