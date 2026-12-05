@@ -167,6 +167,46 @@ import MusicKit
       }
     }
 
+    let systemMusicPlayer = MPMusicPlayerController.systemMusicPlayer
+    systemMusicPlayer.beginGeneratingPlaybackNotifications()
+    FlutterMethodChannel(name: "fr.strasse.strasse/system_media", binaryMessenger: messenger).setMethodCallHandler { call, result in
+      switch call.method {
+      case "permission":
+        result(MPMediaLibrary.authorizationStatus() == .authorized)
+      case "requestPermission":
+        MPMediaLibrary.requestAuthorization { status in
+          DispatchQueue.main.async { result(status == .authorized) }
+        }
+      case "state":
+        let item = systemMusicPlayer.nowPlayingItem
+        result([
+          "permission": MPMediaLibrary.authorizationStatus() == .authorized,
+          "playing": systemMusicPlayer.playbackState == .playing,
+          "musicActive": systemMusicPlayer.playbackState == .playing,
+          "title": item?.title as Any? ?? NSNull(),
+          "artist": item?.artist as Any? ?? NSNull(),
+          "album": item?.albumTitle as Any? ?? NSNull(),
+          "durationMs": Int((item?.playbackDuration ?? 0) * 1000),
+          "positionMs": Int(systemMusicPlayer.currentPlaybackTime * 1000),
+          "packageName": "Apple Music",
+        ] as [String: Any])
+      case "play":
+        systemMusicPlayer.play()
+        result(true)
+      case "pause":
+        systemMusicPlayer.pause()
+        result(true)
+      case "next":
+        systemMusicPlayer.skipToNextItem()
+        result(true)
+      case "previous":
+        systemMusicPlayer.skipToPreviousItem()
+        result(true)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+
     #if canImport(MusicKit)
     if #available(iOS 15.0, *) {
       let bridge = MusicKitBridge()
