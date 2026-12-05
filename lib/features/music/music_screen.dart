@@ -78,6 +78,15 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
     });
   }
 
+  String get _customTabLabel {
+    if (_customApp.isEmpty) return 'Personnalisé';
+    if (_customApp != 'URL personnalisée') return _customApp;
+    final raw = _customUrl.trim();
+    if (raw.isEmpty) return 'Personnalisé';
+    final parsed = Uri.tryParse(raw.contains('://') ? raw : 'https://$raw');
+    return parsed?.host.isNotEmpty == true ? parsed!.host : raw;
+  }
+
   Future<void> _chooseCustomTarget() async {
     var selected = _customApp.isEmpty ? 'Spotify' : _customApp;
     final urlController = TextEditingController(text: _customUrl);
@@ -339,7 +348,7 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               children: [
-                for (final entry in const [(0, 'En cours', Icons.graphic_eq_rounded), (1, 'Deezer', Icons.equalizer_rounded), (2, 'Fichiers locaux', Icons.folder_open_rounded), (3, 'Personnalisé', Icons.open_in_new_rounded)])
+                for (final entry in [(0, 'En cours', Icons.graphic_eq_rounded), (1, 'Deezer', Icons.equalizer_rounded), (2, 'Fichiers locaux', Icons.folder_open_rounded), (3, _customTabLabel, Icons.open_in_new_rounded)])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: GestureDetector(
@@ -376,7 +385,7 @@ class _MusicScreenState extends ConsumerState<MusicScreen> {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      const Text('Appui long sur l’onglet Personnalisé pour changer rapidement d’application.'),
+                      const Text('Appui long sur l’onglet pour changer rapidement d’application.'),
                     ],
                   ),
                 ),
