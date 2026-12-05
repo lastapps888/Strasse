@@ -118,7 +118,7 @@ class SupabaseBackend implements AccountBackend {
         return Failure(FailureKind.client, raw.isEmpty ? 'Mot de passe trop faible.' : raw, code: code);
       }
       if (code == 'over_email_send_rate_limit' || code == 'over_request_rate_limit' || status == 429) {
-        return const Failure(FailureKind.client, 'Trop de demandes. Réessayez dans quelques minutes.', code: 'rate_limited');
+        return Failure(FailureKind.client, raw.isNotEmpty ? raw : 'Trop de demandes. Réessayez dans quelques minutes.', code: code.isNotEmpty ? code : 'rate_limited');
       }
       if (code == '42501' || status == 403) {
         return const Failure(FailureKind.unauthorized, 'Action refusée : connectez-vous pour continuer.', code: 'forbidden');
@@ -153,7 +153,7 @@ class SupabaseBackend implements AccountBackend {
   Future<String> register(String email, String password) => _guard(() async {
         final r = await _dio.post(
           '/auth/v1/signup',
-          queryParameters: {'redirect_to': 'fr.strasse.strasse://auth-callback'},
+          queryParameters: {'redirect_to': AppConfig.authCallbackUri},
           data: {'email': email, 'password': password},
         );
         final d = r.data as Map;
