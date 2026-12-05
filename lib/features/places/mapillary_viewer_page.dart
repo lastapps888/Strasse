@@ -269,8 +269,8 @@ class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="stylesheet" href="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.css">
 <script src="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.js"></script>
-<style>html,body,#mly{margin:0;width:100%;height:100%;overflow:hidden;background:#111}#status{position:absolute;z-index:5;top:10px;left:10px;right:10px;padding:8px;text-align:center;color:#fff;background:#202124d9;border-radius:8px}</style>
-</head><body><div id="mly"></div><div id="status">Chargement de l’image Mapillary…</div>
+<style>html,body,#mly{margin:0;width:100%;height:100%;overflow:hidden;background:#111}#status{position:absolute;z-index:5;top:10px;left:10px;right:10px;padding:8px;text-align:center;color:#fff;background:#202124d9;border-radius:8px}#controls{position:absolute;z-index:6;left:12px;bottom:14px;display:flex;gap:8px}#controls button{border:0;border-radius:24px;padding:10px 16px;background:#ffffffed;color:#151515;font-size:18px}</style>
+</head><body><div id="mly"></div><div id="status">Chargement de l’image Mapillary…</div><div id="controls"><button onclick="move('Previous')" aria-label="Image précédente">‹</button><button onclick="move('Next')" aria-label="Image suivante">›</button></div>
 <script>
 (async function(){
  const token=$tokenJson,imageId=$idJson;
