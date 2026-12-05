@@ -560,7 +560,7 @@ class StrasseMapController {
       'transportation', 'transportation_name', 'place', 'place_labels',
       'public_transport', 'water', 'water_polygons', 'water_lines', 'waterway', 'addresses',
       'landcover', 'landuse', 'natural', 'aeroway', 'boundaries', 'boundary',
-      'administrative', 'housenumbers', 'transportation', 'transportation_name',
+      'administrative', 'housenumbers',
     };
     final hasProperties = sourceLayer.isNotEmpty &&
         properties.values.any((value) => value != null && value.toString().trim().isNotEmpty);
