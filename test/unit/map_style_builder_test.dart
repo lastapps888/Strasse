@@ -93,6 +93,27 @@ void main() {
       expect(ids.indexOf('provider-raster-base'), lessThan(ids.indexOf('road-minor')));
     });
 
+    test('uses the OpenFreeMap Noto glyph endpoint and OpenMapTiles layers for its data', () {
+      final style = MapStyleBuilder.buildMap(
+        palette: MapPalette.light,
+        settings: const AppSettings(),
+        tilesUrl: 'https://tiles.openfreemap.org/planet',
+        glyphsUrl: '',
+        font: 'Noto Sans Regular',
+      );
+      final source = (style['sources'] as Map<String, dynamic>)['strasse'] as Map<String, dynamic>;
+      final layers = (style['layers'] as List).cast<Map<String, dynamic>>();
+      expect(source['url'], 'https://tiles.openfreemap.org/planet');
+      expect(source['type'], 'vector');
+      expect(style['glyphs'], 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf');
+      expect(layers.any((layer) => layer['id'] == 'road-labels' && layer['source-layer'] == 'transportation_name'), isTrue);
+      expect(layers.any((layer) => layer['id'] == 'building' && layer['source-layer'] == 'building'), isTrue);
+      for (final layer in layers) {
+        final sourceId = layer['source'];
+        if (sourceId != null) expect((style['sources'] as Map).containsKey(sourceId), isTrue);
+      }
+    });
+
     test('builds a non-empty Strasse style from the direct VersaTiles Shortbread template', () {
       final style = MapStyleBuilder.buildMap(
         palette: MapPalette.light,

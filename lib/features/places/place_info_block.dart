@@ -10,9 +10,10 @@ import 'package:url_launcher/url_launcher.dart';
 /// Photo (Wikimedia Commons, avec auteur et licence) et résumé (Wikipédia) d'un lieu nommé, si un article correspond
 /// vraiment à ce lieu. La vue Mapillary est ouverte séparément à la demande.
 class PlaceInfoBlock extends ConsumerWidget {
-  const PlaceInfoBlock({super.key, required this.place, this.showOwnPhoto = true});
+  const PlaceInfoBlock({super.key, required this.place, this.showOwnPhoto = true, this.targetPoint});
   final Place place;
   final bool showOwnPhoto;
+  final GeoPoint? targetPoint;
 
   Future<void> _open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 
@@ -56,7 +57,7 @@ class PlaceInfoBlock extends ConsumerWidget {
         const SizedBox(height: 12),
         Text('Vue immersive', style: context.tt.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        MapillaryViewerPage(place: place, embedded: true),
+        MapillaryViewerPage(place: place, embedded: true, targetPoint: targetPoint ?? place.point),
         Padding(
           padding: const EdgeInsets.only(top: 5),
           child: Text(

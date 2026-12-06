@@ -170,7 +170,7 @@ class ProviderResolver {
     final tilesUrl = normalize(urlOf(tiles));
     if (tiles.adapter == 'styleurl') return MapSourceConfig(tilesUrl: '', glyphsUrl: '', styleUrl: tilesUrl);
     if (tiles.adapter == 'tilejson') return MapSourceConfig(tilesUrl: tilesUrl, glyphsUrl: url(ServiceCategory.glyphs));
-    if (tiles.adapter == 'shortbread-tiles') return MapSourceConfig(tilesUrl: tilesUrl, glyphsUrl: '', schema: 'shortbread');
+    if (tiles.adapter == 'shortbread-tiles') return MapSourceConfig(tilesUrl: tilesUrl, glyphsUrl: url(ServiceCategory.glyphs), schema: 'shortbread');
     return const MapSourceConfig(tilesUrl: '', glyphsUrl: '');
   }
 

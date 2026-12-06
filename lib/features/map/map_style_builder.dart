@@ -551,7 +551,7 @@ class MapStyleBuilder {
     return {
       'version': 8,
       'name': 'Strasse',
-      'glyphs': glyphsUrl.isEmpty ? 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf' : glyphsUrl,
+      'glyphs': glyphsUrl.isEmpty ? 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf' : glyphsUrl,
       'sources': sources,
       'layers': layers,
     };

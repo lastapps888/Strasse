@@ -47,7 +47,7 @@ void main() {
       expect(source.styleUrl, isNull);
       expect(source.tilesUrl, 'https://tiles.versatiles.org/tiles/osm-vector/{z}/{x}/{y}');
       expect(source.schema, 'shortbread');
-      expect(source.glyphsUrl, isEmpty);
+      expect(source.glyphsUrl, 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf');
       expect(source.available, isTrue);
     });
   });

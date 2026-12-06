@@ -14,7 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 /// Fiche d'un lieu : adresse, catégorie, coordonnées et — uniquement si la source les fournit — téléphone,
 /// site web et horaires. Photo et résumé : Wikipédia / Wikimedia Commons lorsqu'un article correspond au lieu.
 class PlaceSheet extends ConsumerWidget {
-  const PlaceSheet({super.key, required this.place, required this.onRoute, this.onClose, this.loading = false, this.distanceFrom});
+  const PlaceSheet({super.key, required this.place, required this.onRoute, this.onClose, this.loading = false, this.distanceFrom, this.streetViewPoint});
 
   final Place place;
   final VoidCallback onRoute;
@@ -23,6 +23,7 @@ class PlaceSheet extends ConsumerWidget {
   /// Vrai pendant la recherche inverse (appui long) : l'adresse n'est pas encore connue.
   final bool loading;
   final GeoPoint? distanceFrom;
+  final GeoPoint? streetViewPoint;
 
   Favorite? _favoriteFor(List<Favorite> favs) {
     for (final f in favs) {
@@ -71,7 +72,7 @@ class PlaceSheet extends ConsumerWidget {
             ),
           if (!loading) ...[
             const SizedBox(height: 8),
-            PlaceInfoBlock(place: place),
+            PlaceInfoBlock(place: place, targetPoint: streetViewPoint ?? place.point),
           ],
           const SizedBox(height: 14),
           Row(

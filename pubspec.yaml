@@ -19,6 +19,7 @@ dependencies:
 
   # Cartographie, position, voix
   maplibre_gl: ^0.27.1
+  panorama_image: ^0.0.1
   geolocator: ^13.0.1
   flutter_tts: ^4.0.2
   # 1.8.1 introduced dbus ^0.8, incompatible with connectivity_plus 6.x (nm/dbus 0.7).

@@ -41,6 +41,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   StrasseMapController? _map;
   FollowMode _follow = FollowMode.off;
   Place? _selected;
+  GeoPoint? _streetViewTarget;
   bool _selectedLoading = false;
   CancelToken? _reverseCancel;
   String? _resultsLabel;
@@ -212,14 +213,27 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final c = _map;
     if (c == null) return;
     c.setPins([
-      for (final p in results) MapPin(id: p.id, point: p.point, color: Color(ref.read(settingsProvider).markerColor), onTap: () => _select(p)),
-      if (_selected != null && !results.any((r) => r.id == _selected!.id)) MapPin(id: 'selected', point: _selected!.point, color: Color(ref.read(settingsProvider).markerColor), radius: 10),
+      for (final p in results)
+        MapPin(
+          id: p.id,
+          point: _selected?.id == p.id ? (_streetViewTarget ?? p.point) : p.point,
+          color: Color(ref.read(settingsProvider).markerColor),
+          onTap: () => _select(p),
+        ),
+      if (_selected != null && !results.any((r) => r.id == _selected!.id))
+        MapPin(
+          id: 'selected',
+          point: _streetViewTarget ?? _selected!.point,
+          color: Color(ref.read(settingsProvider).markerColor),
+          radius: 10,
+        ),
     ]);
   }
 
   Future<void> _select(Place p, {bool loading = false, bool fly = true}) async {
     setState(() {
       _selected = p;
+      _streetViewTarget = p.point;
       _selectedLoading = loading;
     });
     _pushResults(ref.read(mapResultsProvider));
@@ -230,6 +244,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     _reverseCancel?.cancel();
     setState(() {
       _selected = null;
+      _streetViewTarget = null;
       _selectedLoading = false;
       _resultsLabel = null;
     });
@@ -262,6 +277,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       setState(() {
         _resultsLabel = out.label;
         _selected = null;
+        _streetViewTarget = null;
       });
       await _map?.fitPoints([for (final r in out.results) r.point], top: 140, bottom: 220);
     }
@@ -292,6 +308,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       final b = await c.visibleBounds();
       if (b == null || !mounted) return;
       ref.read(mapViewportProvider.notifier).state = b;
+      final center = c.center;
+      final targetMoved = _selected != null && center != null &&
+          (_streetViewTarget == null || distanceM(_streetViewTarget!, center) >= 3);
+      if (targetMoved) {
+        _streetViewTarget = center;
+        _pushResults(ref.read(mapResultsProvider));
+      }
       setState(() => _bearing = c.bearing);
       if (ref.read(settingsProvider).showTrafficEvents) ref.read(trafficProvider.notifier).refresh(b);
       _loadTransit();
@@ -561,6 +584,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             place: _selected!,
                             loading: _selectedLoading,
                             distanceFrom: loc.fix?.point,
+                            streetViewPoint: _streetViewTarget ?? _selected!.point,
                             onClose: _clearSelection,
                             onRoute: () => _route(_selected!),
                           ),
