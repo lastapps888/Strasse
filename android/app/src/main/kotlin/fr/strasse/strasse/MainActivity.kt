@@ -23,6 +23,8 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.security.MessageDigest
 import android.os.Build
+import android.app.PictureInPictureParams
+import android.util.Rational
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -44,6 +46,29 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        MethodChannel(messenger, "fr.strasse.strasse/pip").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "enterNavigationPiP" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                        result.success(false)
+                    } else {
+                        try {
+                            val params = PictureInPictureParams.Builder()
+                                .setAspectRatio(Rational(16, 9))
+                                .build()
+                            result.success(enterPictureInPictureMode(params))
+                        } catch (e: Exception) {
+                            result.error("pip", e.message ?: "Picture-in-Picture indisponible.", null)
+                        }
+                    }
+                }
+                "isInPictureInPicture" -> {
+                    result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode)
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         MethodChannel(messenger, "fr.strasse.strasse/system_media").setMethodCallHandler { call, result ->
             try {

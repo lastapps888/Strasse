@@ -112,6 +112,100 @@ class VehicleGlyphPainter extends CustomPainter {
           ..close();
         canvas.drawPath(p, edge);
         canvas.drawPath(p, fill);
+      case VehicleIcon.arrowCircle:
+        canvas.drawCircle(const Offset(50, 50), 45, edge);
+        canvas.drawCircle(const Offset(50, 50), 42, fill);
+        final circleArrow = Path()
+          ..moveTo(50, 12)
+          ..lineTo(78, 76)
+          ..lineTo(50, 61)
+          ..lineTo(22, 76)
+          ..close();
+        canvas.drawPath(circleArrow, Paint()..color = Colors.white);
+      case VehicleIcon.arrowMinimal:
+        final slimArrow = Path()
+          ..moveTo(50, 4)
+          ..lineTo(65, 92)
+          ..lineTo(50, 77)
+          ..lineTo(35, 92)
+          ..close();
+        canvas.drawPath(slimArrow, edge);
+        canvas.drawPath(slimArrow, fill);
+      case VehicleIcon.hatchback:
+        body(const Rect.fromLTRB(29, 10, 71, 92), 12);
+        windows(26, 62, 33);
+        canvas.drawRect(const Rect.fromLTRB(33, 68, 67, 83), glass);
+        headlights(15, 14);
+      case VehicleIcon.classic:
+        body(const Rect.fromLTRB(25, 16, 75, 88), 17);
+        windows(30, 60, 34);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(const Rect.fromLTRB(33, 68, 67, 81), const Radius.circular(5)),
+          Paint()..color = Colors.white.withOpacity(0.20),
+        );
+        headlights(22, 18);
+      case VehicleIcon.taxi:
+        body(const Rect.fromLTRB(28, 8, 72, 92), 14);
+        windows(27, 62, 32);
+        canvas.drawRect(const Rect.fromLTRB(31, 48, 69, 55), Paint()..color = Colors.black.withOpacity(0.45));
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(const Rect.fromLTRB(42, 3, 58, 13), const Radius.circular(3)),
+          Paint()..color = const Color(0xFFFFD54F),
+        );
+        headlights(14, 15);
+      case VehicleIcon.bus:
+        body(const Rect.fromLTRB(22, 4, 78, 96), 7);
+        windows(12, 42, 44);
+        canvas.drawLine(const Offset(27, 48), const Offset(73, 48), edge);
+        canvas.drawLine(const Offset(27, 70), const Offset(73, 70), edge);
+        headlights(10, 22);
+      case VehicleIcon.scooter:
+        final scooterWheel = Paint()..color = Colors.black.withOpacity(0.75);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(const Rect.fromLTRB(46, 8, 54, 35), const Radius.circular(4)),
+          scooterWheel,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(const Rect.fromLTRB(46, 65, 54, 94), const Radius.circular(4)),
+          scooterWheel,
+        );
+        body(const Rect.fromLTRB(39, 31, 61, 73), 10);
+        canvas.drawLine(const Offset(32, 29), const Offset(68, 29), edge..strokeWidth = 6);
+        canvas.drawLine(const Offset(50, 68), const Offset(67, 79), edge..strokeWidth = 6);
+      case VehicleIcon.motorcycleSport:
+        final sportWheel = Paint()..color = Colors.black.withOpacity(0.75);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(const Rect.fromLTRB(45, 4, 55, 33), const Radius.circular(4)),
+          sportWheel,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(const Rect.fromLTRB(45, 68, 55, 96), const Radius.circular(4)),
+          sportWheel,
+        );
+        body(const Rect.fromLTRB(34, 27, 66, 75), 13);
+        final fairing = Path()
+          ..moveTo(35, 31)
+          ..lineTo(50, 18)
+          ..lineTo(65, 31)
+          ..lineTo(61, 70)
+          ..lineTo(50, 80)
+          ..lineTo(39, 70)
+          ..close();
+        canvas.drawPath(fairing, fill);
+        canvas.drawPath(fairing, edge);
+        canvas.drawCircle(const Offset(50, 48), 5, light);
+      case VehicleIcon.mountainBike:
+        final mountainWheel = Paint()..color = Colors.black.withOpacity(0.75)..strokeWidth = 8..strokeCap = StrokeCap.round;
+        canvas.drawLine(const Offset(50, 12), const Offset(50, 88), mountainWheel);
+        canvas.drawLine(const Offset(50, 22), const Offset(50, 78), Paint()..color = color..strokeWidth = 6..strokeCap = StrokeCap.round);
+        canvas.drawLine(const Offset(34, 31), const Offset(66, 31), Paint()..color = color..strokeWidth = 6..strokeCap = StrokeCap.round);
+        canvas.drawCircle(const Offset(50, 52), 7, light);
+      case VehicleIcon.roadBike:
+        final roadWheel = Paint()..color = Colors.black.withOpacity(0.75)..strokeWidth = 4..strokeCap = StrokeCap.round;
+        canvas.drawLine(const Offset(50, 10), const Offset(50, 90), roadWheel);
+        canvas.drawLine(const Offset(50, 20), const Offset(50, 80), Paint()..color = color..strokeWidth = 4..strokeCap = StrokeCap.round);
+        canvas.drawLine(const Offset(35, 29), const Offset(65, 29), Paint()..color = color..strokeWidth = 4..strokeCap = StrokeCap.round);
+        canvas.drawCircle(const Offset(50, 52), 5, light);
     }
     canvas.restore();
   }

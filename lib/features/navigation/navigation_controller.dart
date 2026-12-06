@@ -9,6 +9,7 @@ import 'package:strasse/domain/domain.dart';
 import 'package:strasse/features/location/location_service.dart';
 import 'package:strasse/features/navigation/navigation_engine.dart';
 import 'package:strasse/features/voice/voice_service.dart';
+import 'package:strasse/features/settings/settings_model.dart';
 import 'package:strasse/features/widgets/navigation_widget_sync.dart';
 
 /// Paramètres d'une session de guidage. Comparés par identité : une session = une instance.
@@ -98,12 +99,13 @@ class NavState {
 
 /// Pilote une session de guidage : position → moteur de guidage → voix, recalcul, historique, mode économie d'écran.
 class NavigationController extends StateNotifier<NavState> {
-  NavigationController(this._ref, this.args) : super(NavState(route: args.route)) {
+  NavigationController(this._ref, this.args, {this.onFinished}) : super(NavState(route: args.route)) {
     _engine = NavigationEngine(args.route, units: _ref.read(settingsProvider).units);
   }
 
   final Ref _ref;
   final NavArgs args;
+  final void Function()? onFinished;
   late NavigationEngine _engine;
 
   final DateTime startedAt = DateTime.now();
@@ -121,10 +123,14 @@ class NavigationController extends StateNotifier<NavState> {
   double _travelledM = 0;
   GeoPoint? _lastPoint;
   bool _disposed = false;
+  bool _started = false;
+  int _playfulVoiceIndex = 0;
 
   VoiceService get _voice => _ref.read(voiceProvider);
 
   Future<void> start() async {
+    if (_started || _finished || _disposed) return;
+    _started = true;
     final s = _ref.read(settingsProvider);
     await _voice.init();
     await _voice.configure(enabled: s.voiceEnabled, voiceName: s.voiceName, volume: s.voiceVolume, rate: s.voiceRate);
@@ -137,6 +143,7 @@ class NavigationController extends StateNotifier<NavState> {
     }
     await _ref.read(locationControllerProvider.notifier).setNavigationMode(true);
     await _saveSession();
+    _ref.read(navigationActiveProvider.notifier).state = true;
     _watchdog = Timer.periodic(const Duration(seconds: 3), (_) => _checkGps());
     final fix = _ref.read(locationControllerProvider).fix;
     if (fix != null) onFix(fix);
@@ -200,6 +207,14 @@ class NavigationController extends StateNotifier<NavState> {
     _voice.speak(text, interrupt: interrupt);
   }
 
+  void _sayTurn(String text) {
+    final pack = _ref.read(settingsProvider).guidanceVoicePack;
+    final spoken = pack == GuidanceVoicePack.playful
+        ? VoiceService.playfulInstruction(text, _playfulVoiceIndex++)
+        : text;
+    _say(spoken);
+  }
+
   void _checkGps() {
     if (_disposed || _finished) return;
     final lost = DateTime.now().difference(_lastFixAt).inSeconds > 10;
@@ -243,7 +258,7 @@ class NavigationController extends StateNotifier<NavState> {
     _syncHomeWidget();
 
     for (final line in u.speech) {
-      _say(line);
+      _sayTurn(line);
     }
 
     if (u.arrived) {
@@ -348,6 +363,7 @@ class NavigationController extends StateNotifier<NavState> {
     if (_finished) return;
     _finished = true;
     _watchdog?.cancel();
+    _ref.read(navigationActiveProvider.notifier).state = false;
     await _voice.stop();
     try {
       await WakelockPlus.disable();
@@ -380,6 +396,7 @@ class NavigationController extends StateNotifier<NavState> {
         // L'échec d'écriture de l'historique ne doit jamais perturber la fin du guidage.
       }
     }
+    onFinished?.call();
   }
 
   @override
@@ -396,7 +413,14 @@ class NavigationController extends StateNotifier<NavState> {
 }
 
 final navigationControllerProvider = StateNotifierProvider.autoDispose.family<NavigationController, NavState, NavArgs>((ref, args) {
-  final c = NavigationController(ref, args);
-  ref.listen<UserFix?>(locationControllerProvider.select((s) => s.fix), (_, fix) => c.onFix(fix));
-  return c;
+  final keepAlive = ref.keepAlive();
+  final controller = NavigationController(ref, args, onFinished: keepAlive.close);
+  ref.listen<UserFix?>(locationControllerProvider.select((state) => state.fix), (_, fix) => controller.onFix(fix));
+  return controller;
 });
+
+/// Navigation arguments retained while the full-screen guidance page is minimized.
+final navigationMiniArgsProvider = StateProvider<NavArgs?>((ref) => null);
+
+/// True while guidance owns the screen, including while its mini-window is displayed.
+final navigationActiveProvider = StateProvider<bool>((ref) => false);

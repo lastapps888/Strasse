@@ -84,6 +84,8 @@ class StrasseMapController {
   bool _vehicleShown = false;
   VehicleIcon _vehicle = VehicleIcon.arrow;
   bool _useVehicle = false;
+  Uint8List? _customVehicleImage;
+  String? _customVehicleImageKey;
   double _userBearing = 0;
   String? _vehicleImageKey;
   final List<ml.Line> _lines = [];
@@ -310,12 +312,21 @@ class StrasseMapController {
     return _enqueue(_drawRoutes);
   }
 
-  /// Remplace le point bleu par le pictogramme du véhicule choisi (null ou flèche : point classique).
-  Future<void> setVehicle(VehicleIcon? icon) {
+  /// Remplace le point bleu par le pictogramme choisi ou par une image PNG importée localement.
+  Future<void> setVehicle(VehicleIcon? icon, {Uint8List? customImage}) {
     final use = icon != null;
-    if (use == _useVehicle && (icon ?? _vehicle) == _vehicle) return Future.value();
+    final imageKey = customImage == null
+        ? null
+        : '${customImage.length}-${customImage.first}-${customImage[customImage.length ~/ 2]}-${customImage.last}';
+    if (use == _useVehicle &&
+        (icon ?? _vehicle) == _vehicle &&
+        imageKey == _customVehicleImageKey) {
+      return Future.value();
+    }
     _useVehicle = use;
     if (icon != null) _vehicle = icon;
+    _customVehicleImage = customImage == null ? null : Uint8List.fromList(customImage);
+    _customVehicleImageKey = imageKey;
     return _enqueue(() => _drawUserNow(force: true));
   }
 
@@ -863,7 +874,7 @@ class StrasseMapController {
     if (force || p == null) await _removeUser(c);
     if (p == null) return;
     final color = _userStale ? const Color(0xFF8A93A0) : _userColor;
-    final vehicle = _useVehicle && _vehicle != VehicleIcon.arrow;
+    final vehicle = _useVehicle && (_customVehicleImage != null || _vehicle != VehicleIcon.arrow);
     // Halo = précision approximative (borné pour rester lisible).
     final haloPx = (_userAccuracy.clamp(10, 120) / 3).toDouble() + 12;
     if (_userHalo == null) {
@@ -872,9 +883,10 @@ class StrasseMapController {
       await c.updateCircle(_userHalo!, ml.CircleOptions(geometry: _ll(p), circleRadius: haloPx, circleColor: hex(color)));
     }
     if (vehicle) {
-      final key = '${_vehicle.name}-${color.value}';
+      final key = '${_vehicle.name}-${color.value}-${_customVehicleImageKey ?? 'builtin'}';
       if (_vehicleImageKey != key) {
-        await c.addImage('vehicle-$key', await renderVehiclePng(_vehicle, color));
+        final image = _customVehicleImage ?? await renderVehiclePng(_vehicle, color);
+        await c.addImage('vehicle-$key', image);
         _vehicleImageKey = key;
       }
       await _showVehicle(c, p, 'vehicle-$key');

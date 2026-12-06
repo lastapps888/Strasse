@@ -1,4 +1,10 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Text;
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:strasse/core/i18n/tr_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:strasse/app/theme/app_theme.dart';
@@ -14,6 +20,12 @@ import 'package:strasse/features/settings/settings_widgets.dart';
 class VehicleSettingsPage extends ConsumerWidget {
   const VehicleSettingsPage({super.key});
 
+  static const List<Color> _vehicleColors = [
+    Color(0xFF2F8CFF), Color(0xFF5B8F57), Color(0xFFE53935), Color(0xFFFF9800),
+    Color(0xFF7E57C2), Color(0xFF00897B), Color(0xFF263238), Color(0xFFFFFFFF),
+    Color(0xFFE91E63), Color(0xFF795548), Color(0xFF607D8B), Color(0xFFFFD54F),
+  ];
+
   static const Map<VehicleType, String> _details = {
     VehicleType.car: 'Profil voiture de Valhalla.',
     VehicleType.microcar: 'Profil voiture, autoroutes évitées et vitesse modélisée plafonnée à 45 km/h. Les voies rapides non classées autoroute restent possibles : vérifiez les panneaux.',
@@ -23,6 +35,56 @@ class VehicleSettingsPage extends ConsumerWidget {
     VehicleType.van: 'Profil poids lourd avec des dimensions de fourgon courantes (2,7 m de haut, 2,1 m de large, 6 m, 3,5 t).',
     VehicleType.truck: 'Profil poids lourd avec vos dimensions : hauteur, largeur, longueur et poids sont transmis à Valhalla pour éviter les passages interdits connus d\'OpenStreetMap.',
   };
+
+  Future<void> _importCustomPng(BuildContext context, WidgetRef ref) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['png'],
+      );
+      if (result == null || result.files.isEmpty) return;
+      final selected = result.files.single;
+      final bytes = await selected.readAsBytes();
+      if (bytes.length < 24 || bytes.length > 4 * 1024 * 1024) {
+        throw const FormatException('Le PNG doit peser moins de 4 Mo.');
+      }
+      const signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+      for (var i = 0; i < signature.length; i++) {
+        if (bytes[i] != signature[i]) {
+          throw const FormatException('Le fichier sélectionné n’est pas un PNG valide.');
+        }
+      }
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      final width = frame.image.width;
+      final height = frame.image.height;
+      frame.image.dispose();
+      await codec.dispose();
+      if (width < 16 || height < 16 || width > 2048 || height > 2048) {
+        throw const FormatException('L’image doit mesurer entre 16 et 2 048 pixels de côté.');
+      }
+
+      final directory = await getApplicationSupportDirectory();
+      final filename = 'vehicle_cursor_${DateTime.now().millisecondsSinceEpoch}.png';
+      final destination = File(p.join(directory.path, filename));
+      await destination.writeAsBytes(bytes, flush: true);
+      await _set(ref, (settings) => settings.copyWith(vehicleCustomImagePath: destination.path));
+      if (context.mounted) showMessage(context, 'Icône PNG importée et enregistrée sur cet appareil.');
+    } catch (error) {
+      if (context.mounted) {
+        showMessage(context, 'Import PNG impossible : ${error.toString().replaceFirst('FormatException: ', '')}');
+      }
+    }
+  }
+
+  Future<void> _removeCustomPng(BuildContext context, WidgetRef ref, String path) async {
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
+    await _set(ref, (settings) => settings.copyWith(clearVehicleCustomImagePath: true));
+    if (context.mounted) showMessage(context, 'Icône personnalisée supprimée.');
+  }
 
   Future<void> _set(WidgetRef ref, AppSettings Function(AppSettings) f) => ref.read(settingsProvider.notifier).update(f);
 
@@ -51,6 +113,7 @@ class VehicleSettingsPage extends ConsumerWidget {
                     (x) => x.copyWith(
                       vehicleType: t,
                       vehicleIcon: defaultIconFor(t),
+                      clearVehicleCustomImagePath: true,
                       defaultMode: t == VehicleType.bicycle ? TravelMode.bike : (x.defaultMode == TravelMode.bike ? TravelMode.car : x.defaultMode),
                     ),
                   ),
@@ -80,7 +143,7 @@ class VehicleSettingsPage extends ConsumerWidget {
                   button: true,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
-                    onTap: () => _set(ref, (x) => x.copyWith(vehicleIcon: i)),
+                    onTap: () => _set(ref, (x) => x.copyWith(vehicleIcon: i, clearVehicleCustomImagePath: true)),
                     child: Container(
                       width: 78,
                       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
@@ -90,7 +153,7 @@ class VehicleSettingsPage extends ConsumerWidget {
                         border: Border.all(color: s.vehicleIcon == i ? cs.primary : Colors.transparent, width: 1.6),
                       ),
                       child: Column(children: [
-                        VehicleGlyph(i, color: s.primary, size: 44),
+                        VehicleGlyph(i, color: Color(s.vehicleIconColor), size: 44),
                         const SizedBox(height: 4),
                         Text(i.label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
                       ]),
@@ -98,6 +161,112 @@ class VehicleSettingsPage extends ConsumerWidget {
                   ),
                 ),
             ],
+          ),
+        ),
+        const SectionTitle('Couleur du véhicule'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final color in _vehicleColors)
+                Tooltip(
+                  message: '#${color.value.toRadixString(16).padLeft(8, '0').toUpperCase()}',
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => _set(ref, (x) => x.copyWith(vehicleIconColor: color.value)),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: s.vehicleIconColor == color.value ? cs.primary : cs.outlineVariant,
+                          width: s.vehicleIconColor == color.value ? 3 : 1,
+                        ),
+                      ),
+                      child: s.vehicleIconColor == color.value
+                          ? Icon(
+                              Icons.check_rounded,
+                              size: 20,
+                              color: color.computeLuminance() > 0.55 ? Colors.black : Colors.white,
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SectionTitle('Icône personnalisée'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  if (s.vehicleCustomImagePath != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.file(
+                        File(s.vehicleCustomImagePath!),
+                        width: 54,
+                        height: 54,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox(
+                          width: 54,
+                          height: 54,
+                          child: Icon(Icons.broken_image_outlined),
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(
+                      width: 54,
+                      height: 54,
+                      child: Icon(Icons.add_photo_alternate_outlined, size: 30),
+                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Importer mon propre PNG', style: TextStyle(fontWeight: FontWeight.w700)),
+                        Text(
+                          s.vehicleCustomImagePath == null
+                              ? 'Image transparente conseillée · 2 048 px maximum · 4 Mo maximum'
+                              : p.basename(s.vehicleCustomImagePath!),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.tt.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Importer un PNG',
+                    onPressed: () => _importCustomPng(context, ref),
+                    icon: const Icon(Icons.file_upload_outlined),
+                  ),
+                  if (s.vehicleCustomImagePath != null)
+                    IconButton(
+                      tooltip: 'Supprimer le PNG',
+                      onPressed: () => _removeCustomPng(context, ref, s.vehicleCustomImagePath!),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+          child: Text(
+            'Le PNG personnalisé remplace le pictogramme pendant le guidage. Il reste stocké localement sur cet appareil.',
+            style: context.tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
           ),
         ),
         SectionTitle(electric ? 'Coût de l\'énergie (facultatif)' : 'Coût du carburant (facultatif)'),

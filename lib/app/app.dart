@@ -11,6 +11,8 @@ import 'package:strasse/app/theme/app_theme.dart';
 import 'package:strasse/core/core.dart';
 import 'package:strasse/data/providers/providers.dart';
 import 'package:strasse/features/widgets/navigation_widget_sync.dart';
+import 'package:strasse/features/navigation/navigation_mini_overlay.dart';
+import 'package:strasse/features/navigation/navigation_controller.dart' show navigationActiveProvider;
 import 'package:strasse/features/music/music_widgets.dart';
 import 'package:strasse/features/profile/onboarding_page.dart';
 import 'package:strasse/features/settings/settings_model.dart';
@@ -112,13 +114,14 @@ class _StrasseAppState extends ConsumerState<StrasseApp> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(settingsProvider);
+    final navigationActive = ref.watch(navigationActiveProvider);
     _ensureLanguage(AppLanguage.resolve(s.language, WidgetsBinding.instance.platformDispatcher.locale.languageCode));
     // Material You : les palettes dynamiques ne sont fournies que sur Android 12+ ; ailleurs elles sont nulles
     // et le thème de marque (vert Strasse) s'applique.
-    return DynamicColorBuilder(builder: (lightDynamic, darkDynamic) => _buildApp(s, lightDynamic?.harmonized(), darkDynamic?.harmonized()));
+    return DynamicColorBuilder(builder: (lightDynamic, darkDynamic) => _buildApp(s, lightDynamic?.harmonized(), darkDynamic?.harmonized(), navigationActive));
   }
 
-  Widget _buildApp(AppSettings s, ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
+  Widget _buildApp(AppSettings s, ColorScheme? lightDynamic, ColorScheme? darkDynamic, bool navigationActive) {
     return MaterialApp(
       navigatorKey: navigatorKey,
       title: 'Strasse',
@@ -143,7 +146,8 @@ class _StrasseAppState extends ConsumerState<StrasseApp> {
             fit: StackFit.expand,
             children: [
               child ?? const SizedBox.shrink(),
-              if (s.showFloatingMusicPlayer) const FloatingMiniPlayerOverlay(),
+              if (s.showFloatingMusicPlayer && !navigationActive) const FloatingMiniPlayerOverlay(),
+              NavigationMiniOverlay(navigatorKey: navigatorKey),
             ],
           ),
         );

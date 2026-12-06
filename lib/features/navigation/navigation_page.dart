@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:strasse/core/i18n/tr_text.dart';
@@ -9,7 +12,6 @@ import 'package:strasse/core/core.dart';
 import 'package:strasse/data/providers/providers.dart';
 import 'package:strasse/domain/domain.dart';
 import 'package:strasse/features/map/strasse_map.dart';
-import 'package:strasse/features/music/music_widgets.dart';
 import 'package:strasse/features/music/music_controller.dart';
 import 'package:strasse/features/navigation/navigation_controller.dart';
 import 'package:strasse/features/navigation/speed_limits.dart';
@@ -21,23 +23,26 @@ import 'package:strasse/features/traffic/report_sheet.dart';
 const Color _kPanelDark = Color(0xFF1C2125);
 
 class NavigationPage extends ConsumerStatefulWidget {
-  const NavigationPage({super.key, required this.route, required this.destination, this.via = const [], required this.prefs, this.originName = 'Ma position'});
+  const NavigationPage({super.key, required this.route, required this.destination, this.via = const [], required this.prefs, this.originName = 'Ma position', this.args});
 
   final RouteOption route;
   final Place destination;
   final List<Place> via;
   final RoutePrefs prefs;
   final String originName;
+  final NavArgs? args;
 
   @override
   ConsumerState<NavigationPage> createState() => _NavigationPageState();
 }
 
 class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBindingObserver {
-  late final NavArgs _args = NavArgs(route: widget.route, destination: widget.destination, via: widget.via, prefs: widget.prefs, originName: widget.originName);
+  late final NavArgs _args = widget.args ?? NavArgs(route: widget.route, destination: widget.destination, via: widget.via, prefs: widget.prefs, originName: widget.originName);
   StrasseMapController? _map;
   bool _free = false; // l'utilisateur a déplacé la carte : on ne la recentre plus automatiquement
   bool _musicExpanded = false;
+  Uint8List? _customVehiclePng;
+  String? _vehicleAppearanceKey;
   RouteOption? _drawnRoute;
   SpeedLimitMap _limits = SpeedLimitMap.empty;
   RouteOption? _limitsFor;
@@ -53,7 +58,10 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(navigationControllerProvider(_args).notifier).start());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(navigationMiniArgsProvider.notifier).state = null;
+      ref.read(navigationControllerProvider(_args).notifier).start();
+    });
   }
 
   @override
@@ -86,6 +94,27 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
     _applyState(ref.read(navigationControllerProvider(_args)), force: true);
   }
 
+  void _ensureVehicleImage(AppSettings settings) {
+    final path = settings.vehicleCustomImagePath;
+    final key = '${settings.vehicleIcon.name}|${settings.vehicleIconColor}|${path ?? ''}';
+    if (_vehicleAppearanceKey == key) return;
+    _vehicleAppearanceKey = key;
+    if (path == null || path.isEmpty) {
+      _customVehiclePng = null;
+      _map?.setVehicle(settings.vehicleIcon);
+      return;
+    }
+    File(path).readAsBytes().then((bytes) {
+      if (!mounted || _vehicleAppearanceKey != key) return;
+      setState(() => _customVehiclePng = bytes);
+      _map?.setVehicle(settings.vehicleIcon, customImage: bytes);
+    }).catchError((Object error) {
+      if (!mounted || _vehicleAppearanceKey != key) return;
+      setState(() => _customVehiclePng = null);
+      showMessage(context, 'Image de véhicule introuvable. Sélectionnez à nouveau votre PNG dans les réglages.');
+    });
+  }
+
   void _applyState(NavState st, {bool force = false}) {
     final c = _map;
     if (c == null) return;
@@ -109,8 +138,8 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
     if (fix != null) {
       _speedKmh = _smoother.add(fix.speedMps);
       _checkSpeedAlert(st);
-      c.setVehicle(s.vehicleIcon);
-      c.setUser(fix.point, accuracy: fix.accuracyM, stale: st.gpsLost, color: s.primary, bearing: fix.hasHeading ? fix.headingDeg : (st.update?.bearing ?? 0));
+      c.setVehicle(s.vehicleIcon, customImage: _customVehiclePng);
+      c.setUser(fix.point, accuracy: fix.accuracyM, stale: st.gpsLost, color: Color(s.vehicleIconColor), bearing: fix.hasHeading ? fix.headingDeg : (st.update?.bearing ?? 0));
       if (!_free) {
         final speedKmh = fix.speedMps * 3.6;
         final zoom = st.route.mode == TravelMode.car ? (speedKmh > 90 ? 15.2 : (speedKmh > 50 ? 16.0 : 17.0)) : 17.5;
@@ -228,7 +257,87 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
     final ok = await confirm(context, title: 'Arrêter le guidage ?', message: 'Le trajet en cours sera interrompu.', confirmLabel: 'Arrêter', destructive: true);
     if (!ok || !mounted) return;
     await ref.read(navigationControllerProvider(_args).notifier).stop();
+    ref.read(navigationMiniArgsProvider.notifier).state = null;
     if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _minimizeNavigation() async {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        final entered = await const MethodChannel('fr.strasse.strasse/pip')
+            .invokeMethod<bool>('enterNavigationPiP');
+        if (entered == true) return;
+      } catch (_) {}
+    }
+    ref.read(navigationMiniArgsProvider.notifier).state = _args;
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _showNavigationMenu(NavState st) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.list_rounded),
+              title: const Text('Liste des étapes'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _showSteps(st);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.alt_route_rounded),
+              title: const Text('Vue d’ensemble de l’itinéraire'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _overview();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.my_location_rounded),
+              title: const Text('Recentrer la carte'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _recenter();
+              },
+            ),
+            ListTile(
+              leading: Icon(st.muted ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+              title: Text(st.muted ? 'Réactiver la voix' : 'Couper la voix'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                ref.read(navigationControllerProvider(_args).notifier).setMuted(!st.muted);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.campaign_rounded),
+              title: const Text('Signaler un événement'),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                final point = st.fix?.point;
+                if (point == null) {
+                  showMessage(context, 'Position inconnue : signalement impossible.');
+                  return;
+                }
+                await showReportSheet(context, ref, point);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.picture_in_picture_alt_rounded),
+              title: const Text('Réduire la navigation'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _minimizeNavigation();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _showSteps(NavState st) {
@@ -263,6 +372,8 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
     final forceDark = _forceDark(settings);
     final brightness = forceDark == null ? MediaQuery.platformBrightnessOf(context) : (forceDark ? Brightness.dark : Brightness.light);
     final st = ref.watch(navigationControllerProvider(_args));
+    _ensureVehicleImage(settings);
+    if (_map != null) _applyState(st);
     ref.listen<NavState>(navigationControllerProvider(_args), (_, n) => _applyState(n));
 
     return DynamicColorBuilder(
@@ -344,6 +455,12 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
                               ],
                             ),
                           ),
+                          IconButton(
+                            tooltip: tr('Réduire la navigation'),
+                            color: Colors.white,
+                            onPressed: _minimizeNavigation,
+                            icon: const Icon(Icons.picture_in_picture_alt_rounded),
+                          ),
                         ],
                       ),
                     ),
@@ -387,73 +504,6 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
                 ],
               ),
             ),
-            // Lecteur compact pendant le guidage : le panneau détaillé ne masque plus la carte.
-            if (music.connected && music.snapshot.track != null)
-              Positioned(
-                right: 14,
-                bottom: 244 + padding.bottom,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (_musicExpanded)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Material(
-                          color: _kPanelDark,
-                          elevation: 10,
-                          borderRadius: BorderRadius.circular(20),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 250),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      music.snapshot.track!.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    color: Colors.white,
-                                    tooltip: tr('Lecture / Pause'),
-                                    onPressed: ref.read(musicProvider.notifier).togglePlay,
-                                    icon: Icon(music.snapshot.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                                  ),
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    color: Colors.white,
-                                    tooltip: tr('Suivant'),
-                                    onPressed: ref.read(musicProvider.notifier).next,
-                                    icon: const Icon(Icons.skip_next_rounded),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    Material(
-                      color: context.cs.primary,
-                      elevation: 10,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => setState(() => _musicExpanded = !_musicExpanded),
-                        child: SizedBox(
-                          width: 54,
-                          height: 54,
-                          child: Icon(_musicExpanded ? Icons.expand_less_rounded : Icons.music_note_rounded, color: context.cs.onPrimary),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             // Barre d'état en bas.
             Positioned(
               left: 10,
@@ -482,13 +532,71 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
                         ],
                       ),
                       if (u != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text('Arrivée ${formatEta(now, u.remainingS)}', style: const TextStyle(color: Colors.white60, fontSize: 13))),
+                      if (_musicExpanded)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Material(
+                            color: Colors.white.withOpacity(0.08),
+                            borderRadius: BorderRadius.circular(16),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          music.snapshot.track?.title ?? 'Aucun titre en cours',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                                        ),
+                                        if (music.snapshot.track?.artist.isNotEmpty == true)
+                                          Text(
+                                            music.snapshot.track!.artist,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(color: Colors.white60, fontSize: 11),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: tr('Précédent'),
+                                    color: Colors.white,
+                                    onPressed: music.connected ? ref.read(musicProvider.notifier).previous : null,
+                                    icon: const Icon(Icons.skip_previous_rounded),
+                                  ),
+                                  IconButton(
+                                    tooltip: tr('Lecture / Pause'),
+                                    color: Colors.white,
+                                    onPressed: music.connected ? ref.read(musicProvider.notifier).togglePlay : null,
+                                    icon: Icon(music.snapshot.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                                  ),
+                                  IconButton(
+                                    tooltip: tr('Suivant'),
+                                    color: Colors.white,
+                                    onPressed: music.connected ? ref.read(musicProvider.notifier).next : null,
+                                    icon: const Icon(Icons.skip_next_rounded),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 12),
                       Row(
                         children: [
                           Material(
                             color: Colors.white.withOpacity(0.10),
                             shape: const CircleBorder(),
-                            child: IconButton(tooltip: tr('Liste des étapes'), icon: const Icon(Icons.list_rounded, color: Colors.white), onPressed: () => _showSteps(st)),
+                            child: IconButton(
+                              tooltip: tr('Menu de navigation'),
+                              icon: const Icon(Icons.menu_rounded, color: Colors.white),
+                              onPressed: () => _showNavigationMenu(st),
+                            ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -499,6 +607,16 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
                                 onPressed: _confirmStop,
                                 child: const Text('Terminer'),
                               ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Material(
+                            color: _musicExpanded ? cs.primary : Colors.white.withOpacity(0.10),
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              tooltip: tr('Contrôles musique'),
+                              icon: Icon(Icons.music_note_rounded, color: _musicExpanded ? cs.onPrimary : Colors.white),
+                              onPressed: () => setState(() => _musicExpanded = !_musicExpanded),
                             ),
                           ),
                         ],
@@ -546,7 +664,10 @@ class _NavigationPageState extends ConsumerState<NavigationPage> with WidgetsBin
                     const SizedBox(height: 6),
                     Text(widget.destination.title, textAlign: TextAlign.center),
                     const SizedBox(height: 18),
-                    FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Terminer')),
+                    FilledButton(onPressed: () {
+                      ref.read(navigationMiniArgsProvider.notifier).state = null;
+                      Navigator.of(context).pop();
+                    }, child: const Text('Terminer')),
                   ],
                 ),
               ),

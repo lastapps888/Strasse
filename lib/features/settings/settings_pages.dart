@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:strasse/app/widgets/common.dart';
 import 'package:strasse/core/core.dart';
 import 'package:strasse/data/providers/providers.dart';
+import 'package:strasse/features/voice/voice_service.dart';
 import 'package:strasse/domain/domain.dart';
 import 'package:strasse/features/routing/route_options_sheet.dart';
 import 'package:strasse/features/settings/settings_model.dart';
@@ -155,7 +156,7 @@ class NavigationSettingsPage extends ConsumerStatefulWidget {
 }
 
 class _NavigationSettingsPageState extends ConsumerState<NavigationSettingsPage> {
-  List<String>? _voices;
+  List<VoiceOption>? _voices;
 
   @override
   void initState() {
@@ -195,12 +196,37 @@ class _NavigationSettingsPageState extends ConsumerState<NavigationSettingsPage>
             onSelectionChanged: (v) => c.update((x) => x.copyWith(units: v.first)),
           ),
         ),
+        const SectionTitle('Style de voix'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final pack in GuidanceVoicePack.values)
+                ChoiceChip(
+                  label: Text(pack.label),
+                  selected: s.guidanceVoicePack == pack,
+                  onSelected: (_) => c.update((x) => x.copyWith(guidanceVoicePack: pack)),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+          child: Text(
+            s.guidanceVoicePack == GuidanceVoicePack.playful
+                ? 'Des commentaires légers s’ajoutent aux consignes de direction, qui restent toujours annoncées clairement.'
+                : 'Consignes de navigation classiques, sans commentaire supplémentaire.',
+            style: context.tt.bodySmall,
+          ),
+        ),
         const SectionTitle('Guidage vocal'),
         SwitchRow(title: 'Instructions vocales', value: s.voiceEnabled, onChanged: (v) => c.update((x) => x.copyWith(voiceEnabled: v))),
         if (s.voiceEnabled) ...[
           ListTile(
             title: const Text('Voix'),
-            subtitle: Text(s.voiceName ?? 'Voix française par défaut de l\'appareil'),
+            subtitle: Text(VoiceService.storedVoiceLabel(s.voiceName)),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: _pickVoice,
           ),
@@ -215,7 +241,10 @@ class _NavigationSettingsPageState extends ConsumerState<NavigationSettingsPage>
                   final v = ref.read(voiceProvider);
                   await v.init();
                   await v.configure(enabled: true, voiceName: s.voiceName, volume: s.voiceVolume, rate: s.voiceRate);
-                  await v.speak('Dans deux cents mètres, tournez à droite.', interrupt: true);
+                  final sample = s.guidanceVoicePack == GuidanceVoicePack.playful
+                      ? VoiceService.playfulInstruction('Dans deux cents mètres, tournez à droite.', 0)
+                      : 'Dans deux cents mètres, tournez à droite.';
+                  await v.speak(sample, interrupt: true);
                 },
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: const Text('Écouter un exemple'),
@@ -239,7 +268,7 @@ class _NavigationSettingsPageState extends ConsumerState<NavigationSettingsPage>
   }
 
   Future<void> _pickVoice() async {
-    final voices = _voices ?? const <String>[];
+    final voices = _voices ?? const <VoiceOption>[];
     final c = ref.read(settingsProvider.notifier);
     final choice = await showModalBottomSheet<String>(
       context: context,
@@ -249,7 +278,12 @@ class _NavigationSettingsPageState extends ConsumerState<NavigationSettingsPage>
           children: [
             ListTile(title: const Text('Voix par défaut'), onTap: () => Navigator.pop(ctx, '')),
             if (voices.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Aucune voix française listée par l\'appareil. Installez-en une dans les réglages de synthèse vocale du téléphone.')),
-            for (final v in voices) ListTile(title: Text(v), onTap: () => Navigator.pop(ctx, v)),
+            for (final v in voices)
+              ListTile(
+                title: Text(v.name),
+                subtitle: Text(v.label),
+                onTap: () => Navigator.pop(ctx, v.storedValue),
+              ),
           ],
         ),
       ),

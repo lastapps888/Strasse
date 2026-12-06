@@ -26,9 +26,27 @@ enum VehicleIcon {
   bicycle('Vélo'),
   van('Camionnette'),
   truck('Camion'),
-  arrow('Flèche');
+  arrow('Flèche'),
+  arrowCircle('Flèche ronde'),
+  arrowMinimal('Flèche fine'),
+  hatchback('Berline compacte'),
+  classic('Voiture rétro'),
+  taxi('Taxi'),
+  bus('Bus'),
+  scooter('Scooter'),
+  motorcycleSport('Moto sportive'),
+  mountainBike('VTT'),
+  roadBike('Vélo de route');
 
   const VehicleIcon(this.label);
+  final String label;
+}
+
+enum GuidanceVoicePack {
+  classic('Classique'),
+  playful('Voix amusantes');
+
+  const GuidanceVoicePack(this.label);
   final String label;
 }
 
@@ -77,6 +95,8 @@ class AppSettings {
     this.autoFallback = true,
     this.vehicleType = VehicleType.car,
     this.vehicleIcon = VehicleIcon.car,
+    this.vehicleIconColor = 0xFF2F8CFF,
+    this.vehicleCustomImagePath,
     this.truckHeightM = 4.0,
     this.truckWidthM = 2.55,
     this.truckLengthM = 12.0,
@@ -114,6 +134,7 @@ class AppSettings {
     this.routePrefs = const RoutePrefs(),
     this.voiceEnabled = true,
     this.voiceName,
+    this.guidanceVoicePack = GuidanceVoicePack.classic,
     this.voiceVolume = 1.0,
     this.voiceRate = 0.5,
     this.units = Units.metric,
@@ -166,6 +187,8 @@ class AppSettings {
 
   final VehicleType vehicleType;
   final VehicleIcon vehicleIcon;
+  final int vehicleIconColor;
+  final String? vehicleCustomImagePath;
   final double truckHeightM;
   final double truckWidthM;
   final double truckLengthM;
@@ -225,6 +248,7 @@ class AppSettings {
   final RoutePrefs routePrefs;
   final bool voiceEnabled;
   final String? voiceName;
+  final GuidanceVoicePack guidanceVoicePack;
   final double voiceVolume;
   final double voiceRate;
   final Units units;
@@ -266,6 +290,9 @@ class AppSettings {
     bool? autoFallback,
     VehicleType? vehicleType,
     VehicleIcon? vehicleIcon,
+    int? vehicleIconColor,
+    String? vehicleCustomImagePath,
+    bool clearVehicleCustomImagePath = false,
     double? truckHeightM,
     double? truckWidthM,
     double? truckLengthM,
@@ -302,6 +329,7 @@ class AppSettings {
     bool? voiceEnabled,
     String? voiceName,
     bool clearVoiceName = false,
+    GuidanceVoicePack? guidanceVoicePack,
     double? voiceVolume,
     double? voiceRate,
     Units? units,
@@ -333,6 +361,8 @@ class AppSettings {
         autoFallback: autoFallback ?? this.autoFallback,
         vehicleType: vehicleType ?? this.vehicleType,
         vehicleIcon: vehicleIcon ?? this.vehicleIcon,
+        vehicleIconColor: vehicleIconColor ?? this.vehicleIconColor,
+        vehicleCustomImagePath: clearVehicleCustomImagePath ? null : (vehicleCustomImagePath ?? this.vehicleCustomImagePath),
         truckHeightM: truckHeightM ?? this.truckHeightM,
         truckWidthM: truckWidthM ?? this.truckWidthM,
         truckLengthM: truckLengthM ?? this.truckLengthM,
@@ -368,6 +398,7 @@ class AppSettings {
         routePrefs: routePrefs ?? this.routePrefs,
         voiceEnabled: voiceEnabled ?? this.voiceEnabled,
         voiceName: clearVoiceName ? null : (voiceName ?? this.voiceName),
+        guidanceVoicePack: guidanceVoicePack ?? this.guidanceVoicePack,
         voiceVolume: voiceVolume ?? this.voiceVolume,
         voiceRate: voiceRate ?? this.voiceRate,
         units: units ?? this.units,
@@ -400,6 +431,8 @@ class AppSettings {
         'autoFallback': autoFallback,
         'vehicleType': vehicleType.name,
         'vehicleIcon': vehicleIcon.name,
+        'vehicleIconColor': vehicleIconColor,
+        'vehicleCustomImagePath': vehicleCustomImagePath,
         'truckHeightM': truckHeightM,
         'truckWidthM': truckWidthM,
         'truckLengthM': truckLengthM,
@@ -435,6 +468,7 @@ class AppSettings {
         'routePrefs': routePrefs.toJson(),
         'voiceEnabled': voiceEnabled,
         'voiceName': voiceName,
+        'guidanceVoicePack': guidanceVoicePack.name,
         'voiceVolume': voiceVolume,
         'voiceRate': voiceRate,
         'units': units.name,
@@ -456,7 +490,7 @@ class AppSettings {
   /// Préférences synchronisables : jamais les adresses de serveurs ni l'état d'installation.
   Map<String, dynamic> toSyncJson() {
     final j = toJson();
-    for (final k in ['providerSelections', 'customProviders', 'onboardingDone', 'voiceName', 'appIcon']) {
+    for (final k in ['providerSelections', 'customProviders', 'onboardingDone', 'voiceName', 'appIcon', 'vehicleCustomImagePath']) {
       j.remove(k);
     }
     return j;
@@ -466,7 +500,7 @@ class AppSettings {
   AppSettings mergedWithSync(Map<String, dynamic> remote) {
     final local = toJson();
     final merged = {...local, ...remote};
-    for (final k in ['providerSelections', 'customProviders', 'onboardingDone', 'voiceName', 'appIcon']) {
+    for (final k in ['providerSelections', 'customProviders', 'onboardingDone', 'voiceName', 'appIcon', 'vehicleCustomImagePath']) {
       merged[k] = local[k];
     }
     return AppSettings.fromJson(merged);
@@ -529,6 +563,8 @@ class AppSettings {
       autoFallback: b('autoFallback', d.autoFallback),
       vehicleType: enumOf(VehicleType.values, j['vehicleType'], d.vehicleType),
       vehicleIcon: enumOf(VehicleIcon.values, j['vehicleIcon'], d.vehicleIcon),
+      vehicleIconColor: i('vehicleIconColor', d.vehicleIconColor),
+      vehicleCustomImagePath: j['vehicleCustomImagePath'] as String?,
       truckHeightM: dbl('truckHeightM', d.truckHeightM).clamp(1.5, 6.0),
       truckWidthM: dbl('truckWidthM', d.truckWidthM).clamp(1.5, 4.0),
       truckLengthM: dbl('truckLengthM', d.truckLengthM).clamp(3.0, 25.0),
@@ -564,6 +600,7 @@ class AppSettings {
       routePrefs: RoutePrefs.fromJson(j['routePrefs'] is Map ? Map<String, dynamic>.from(j['routePrefs'] as Map) : null),
       voiceEnabled: b('voiceEnabled', d.voiceEnabled),
       voiceName: j['voiceName'] as String?,
+      guidanceVoicePack: enumOf(GuidanceVoicePack.values, j['guidanceVoicePack'], d.guidanceVoicePack),
       voiceVolume: dbl('voiceVolume', d.voiceVolume).clamp(0.0, 1.0),
       voiceRate: dbl('voiceRate', d.voiceRate).clamp(0.2, 0.9),
       units: enumOf(Units.values, j['units'], d.units),
