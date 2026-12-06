@@ -96,7 +96,7 @@ void main() {
     test('builds a non-empty Strasse style from the direct VersaTiles Shortbread template', () {
       final style = MapStyleBuilder.buildMap(
         palette: MapPalette.light,
-        settings: const AppSettings(),
+        settings: const AppSettings(showTransit: true),
         tilesUrl: 'https://tiles.versatiles.org/tiles/osm-vector/{z}/{x}/{y}',
         glyphsUrl: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf',
         font: 'Noto Sans Regular',

@@ -57,7 +57,11 @@ void main() {
       expect(await checker.isHealthy(provider, resolver), isTrue);
       expect(adapter.requests, hasLength(1));
       expect(adapter.requests.single.uri.host, 'tiles.versatiles.org');
-      expect(adapter.requests.single.uri.path, matches(RegExp(r'/tiles/osm-vector/5/\\d+/\\d+')));
+      final segments = adapter.requests.single.uri.pathSegments;
+      expect(segments, hasLength(5));
+      expect(segments.take(3), ['tiles', 'osm-vector', '5']);
+      expect(int.tryParse(segments[3]), isNotNull);
+      expect(int.tryParse(segments[4]), isNotNull);
       checker.close();
     });
 
