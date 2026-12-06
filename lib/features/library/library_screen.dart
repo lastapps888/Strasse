@@ -6,8 +6,7 @@ import 'package:strasse/data/providers/providers.dart';
 import 'package:strasse/features/favorites/favorites_screen.dart';
 import 'package:strasse/features/trips/trips_screen.dart';
 
-/// Onglet unique « Enregistrés » : favoris (lieux, collections) et trajets (historique, planifiés).
-/// Les deux écrans d'origine sont conservés tels quels : aucune donnée n'est déplacée ni perdue.
+/// Onglet principal « Trajets » : accès aux favoris, aux cartes hors connexion et à l'enregistrement GPS.
 class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key});
 
@@ -28,7 +27,7 @@ class LibraryScreen extends ConsumerWidget {
                   showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(value: 0, label: Text('Favoris'), icon: Icon(Icons.star_rounded)),
-                    ButtonSegment(value: 1, label: Text('Trajets'), icon: Icon(Icons.route_rounded)),
+                    ButtonSegment(value: 1, label: Text('Enregistrement\ndes trajets', textAlign: TextAlign.center, style: TextStyle(fontSize: 11)), icon: Icon(Icons.fiber_manual_record_rounded)),
                   ],
                   selected: {sub},
                   onSelectionChanged: (v) => ref.read(librarySubProvider.notifier).state = v.first,
@@ -38,7 +37,7 @@ class LibraryScreen extends ConsumerWidget {
           ),
         ),
         Expanded(
-          child: IndexedStack(index: sub, children: const [FavoritesScreen(), TripsScreen()]),
+          child: IndexedStack(index: sub, children: const [FavoritesScreen(), RouteRecordingScreen()]),
         ),
       ],
     );

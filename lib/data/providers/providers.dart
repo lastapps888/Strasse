@@ -21,8 +21,10 @@ import 'package:strasse/data/repositories/favorites_repository.dart';
 import 'package:strasse/data/repositories/offline_repository.dart';
 import 'package:strasse/data/repositories/places_repository.dart';
 import 'package:strasse/data/repositories/trips_repository.dart';
+import 'package:strasse/data/repositories/recorded_routes_repository.dart';
 import 'package:strasse/domain/domain.dart';
 import 'package:strasse/features/location/location_service.dart';
+import 'package:strasse/features/trips/route_recording_controller.dart';
 import 'package:strasse/features/map/map_style_builder.dart';
 import 'package:strasse/features/notifications/notifications_service.dart';
 import 'package:strasse/features/offline_maps/offline_manager.dart';
@@ -67,6 +69,7 @@ final favoritesRepositoryProvider = Provider<FavoritesRepository>((ref) => Favor
 final tripsRepositoryProvider = Provider<TripsRepository>((ref) => TripsRepository(ref.watch(databaseProvider)));
 final placesRepositoryProvider = Provider<PlacesRepository>((ref) => PlacesRepository(ref.watch(databaseProvider)));
 final offlineRepositoryProvider = Provider<OfflineRepository>((ref) => OfflineRepository(ref.watch(databaseProvider)));
+final recordedRoutesRepositoryProvider = Provider<RecordedRoutesRepository>((ref) => RecordedRoutesRepository(ref.watch(databaseProvider)));
 
 // ------------------------------------------------------------------------- Réseau
 
@@ -294,6 +297,10 @@ final historyProvider = FutureProvider.family<List<TripRecord>, String>((ref, q)
 final frequentDestinationsProvider = FutureProvider<List<({TripRecord trip, int count})>>((ref) => ref.watch(tripsRepositoryProvider).frequentDestinations());
 final plannedTripsProvider = FutureProvider<List<PlannedTrip>>((ref) => ref.watch(tripsRepositoryProvider).plannedTrips());
 final tripStatsProvider = FutureProvider<TripStats>((ref) => ref.watch(tripsRepositoryProvider).stats());
+final recordedRoutesProvider = FutureProvider<List<RecordedRoute>>((ref) => ref.watch(recordedRoutesRepositoryProvider).all());
+final routeRecordingProvider = StateNotifierProvider<RouteRecordingController, RouteRecordingState>(
+  (ref) => RouteRecordingController(ref.watch(recordedRoutesRepositoryProvider)),
+);
 
 /// Actions sur les données utilisateur : modifient la base, rafraîchissent les listes et planifient la synchronisation.
 class DataActions {
@@ -428,11 +435,12 @@ class DataActions {
     for (final z in List.of(_ref.read(routingGraphStoreProvider))) {
       await _ref.read(routingGraphStoreProvider.notifier).delete(z.id);
     }
+    await _ref.read(routeRecordingProvider.notifier).discard();
     await _ref.read(databaseProvider).wipeAll();
     await _ref.read(preferencesStoreProvider).clearActiveNavigation();
     for (final p in <ProviderOrFamily>[
       favoritesProvider, collectionsProvider, homeFavoriteProvider, workFavoriteProvider, recentPlacesProvider,
-      searchQueriesProvider, historyProvider, frequentDestinationsProvider, plannedTripsProvider, tripStatsProvider,
+      searchQueriesProvider, historyProvider, frequentDestinationsProvider, plannedTripsProvider, tripStatsProvider, recordedRoutesProvider,
     ]) {
       _ref.invalidate(p);
     }
@@ -446,7 +454,7 @@ final dataActionsProvider = Provider<DataActions>((ref) => DataActions(ref));
 /// Onglet sélectionné de la barre principale (0 Accueil, 1 Carte, 2 Trajets, 3 Favoris, 4 Réglages).
 final shellIndexProvider = StateProvider<int>((ref) => 0);
 
-/// Sous-onglet de « Enregistrés » : 0 = favoris, 1 = trajets.
+/// Sous-onglet de « Trajets » : 0 = favoris, 1 = enregistrement des trajets.
 final librarySubProvider = StateProvider<int>((ref) => 0);
 
 /// Demande d'affichage sur la carte (depuis l'accueil, les favoris, une recherche…).

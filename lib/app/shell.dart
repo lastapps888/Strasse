@@ -26,7 +26,7 @@ class AppShell extends ConsumerWidget {
     final items = <_TabItem>[
       _TabItem(strings.tabHome, Icons.home_outlined, Icons.home_rounded),
       _TabItem(strings.tabMap, Icons.map_outlined, Icons.map_rounded),
-      _TabItem(strings.tabSaved, Icons.bookmark_border_rounded, Icons.bookmark_rounded),
+      _TabItem(strings.tabSaved, Icons.route_outlined, Icons.route_rounded),
       _TabItem(strings.tabMusic, Icons.library_music_outlined, Icons.library_music_rounded),
       _TabItem(strings.tabSettings, Icons.settings_outlined, Icons.settings_rounded, badge: updateBadge),
     ];

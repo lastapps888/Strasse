@@ -4,7 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
-/// Base SQLite locale : favoris, collections, historique, voyages, lieux récents, régions hors ligne.
+/// Base SQLite locale : favoris, collections, historique, trajets planifiés et enregistrés, lieux récents, régions hors ligne.
 class AppDatabase {
   AppDatabase._(this.db, {this.recoveredFromCorruption = false});
 
@@ -13,7 +13,7 @@ class AppDatabase {
   /// Vrai si la base existante était illisible et a été remplacée (l'ancienne est conservée en `.corrupt`).
   final bool recoveredFromCorruption;
 
-  static const _version = 1;
+  static const _version = 2;
   static const _fileName = 'strasse.db';
 
   static Future<AppDatabase> open({String? overridePath}) async {
@@ -47,6 +47,9 @@ class AppDatabase {
         path,
         version: _version,
         onCreate: _create,
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) await _createRecordedRoutes(db);
+        },
         onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       );
 
@@ -103,6 +106,7 @@ class AppDatabase {
         updated_at TEXT NOT NULL,
         deleted INTEGER NOT NULL DEFAULT 0
       )''');
+    await _createRecordedRoutes(db);
     await db.execute('''
       CREATE TABLE recent_places (
         id TEXT PRIMARY KEY,
@@ -135,10 +139,32 @@ class AppDatabase {
       )''');
   }
 
-  /// Supprime toutes les données utilisateur (favoris, historique, voyages, recherches, régions).
+  static Future<void> _createRecordedRoutes(Database db) async {
+    await db.execute('''
+      CREATE TABLE recorded_routes (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        activity TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        ended_at TEXT NOT NULL,
+        duration_s REAL NOT NULL,
+        distance_m REAL NOT NULL,
+        average_speed_mps REAL NOT NULL,
+        max_speed_mps REAL NOT NULL,
+        ascent_m REAL NOT NULL,
+        descent_m REAL NOT NULL,
+        min_altitude_m REAL,
+        max_altitude_m REAL,
+        points_json TEXT NOT NULL,
+        notes TEXT NOT NULL DEFAULT ''
+      )''');
+    await db.execute('CREATE INDEX recorded_routes_started_idx ON recorded_routes(started_at)');
+  }
+
+  /// Supprime toutes les données utilisateur (favoris, historiques, trajets planifiés, parcours GPS, recherches et régions).
   Future<void> wipeAll() async {
     final batch = db.batch();
-    for (final t in ['favorites', 'collections', 'history', 'planned_trips', 'recent_places', 'search_queries', 'offline_regions']) {
+    for (final t in ['favorites', 'collections', 'history', 'planned_trips', 'recorded_routes', 'recent_places', 'search_queries', 'offline_regions']) {
       batch.delete(t);
     }
     await batch.commit(noResult: true);

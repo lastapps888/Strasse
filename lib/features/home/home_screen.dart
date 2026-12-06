@@ -215,7 +215,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         final shown = recents.take(4).toList();
         return [
           SectionTitle('Destinations récentes', trailing: TextButton(onPressed: () {
-            ref.read(librarySubProvider.notifier).state = 1;
+            ref.read(librarySubProvider.notifier).state = 0;
             ref.read(shellIndexProvider.notifier).state = 2;
           }, child: const Text('Voir tout  ›'))),
           Padding(

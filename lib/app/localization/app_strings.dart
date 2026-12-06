@@ -12,7 +12,7 @@ class AppStrings {
 
   String get tabHome => tr('Accueil');
   String get tabMap => tr('Carte');
-  String get tabSaved => tr('Enregistrés');
+  String get tabSaved => tr('Trajets');
   String get tabMusic => tr('Musique');
   String get tabSettings => tr('Réglages');
   String get search => tr('Rechercher un lieu ou une adresse');

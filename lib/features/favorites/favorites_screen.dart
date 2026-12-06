@@ -9,10 +9,11 @@ import 'package:strasse/core/core.dart';
 import 'package:strasse/data/providers/providers.dart';
 import 'package:strasse/domain/domain.dart';
 import 'package:strasse/features/offline_maps/offline_page.dart';
+import 'package:strasse/features/favorites/saved_trip_sections.dart';
 import 'package:strasse/features/routing/route_preview_page.dart';
 import 'package:strasse/features/search/search_page.dart';
 
-/// Onglet Favoris : domicile, travail, lieux enregistrés et collections.
+/// Bibliothèque Favoris : lieux, trajets planifiés et historique de navigation, ainsi que cartes hors connexion.
 class FavoritesScreen extends ConsumerStatefulWidget {
   const FavoritesScreen({super.key});
 
@@ -190,6 +191,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
           return ListView(
             padding: EdgeInsets.only(bottom: 180 + padding.bottom),
             children: [
+              const SectionTitle('Lieux favoris'),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Row(
@@ -219,7 +221,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                 ),
                 const Padding(padding: EdgeInsets.fromLTRB(20, 6, 20, 0), child: Text('Touchez une collection pour filtrer · appui long : renommer, déplacer, partager, supprimer', style: TextStyle(fontSize: 11))),
               ],
-              SectionTitle(_collectionFilter == null ? 'Mes lieux enregistrés' : 'Dans cette collection'),
+              SectionTitle(_collectionFilter == null ? 'Lieux enregistrés' : 'Dans cette collection'),
               if (places.isEmpty)
                 const EmptyViewInline(icon: Icons.star_outline_rounded, text: 'Aucun favori ici. Touchez « Ajouter » ou enregistrez un lieu depuis la carte.')
               else
@@ -231,6 +233,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                     onTap: () => _show(f),
                     trailing: IconButton(tooltip: tr('Options'), icon: const Icon(Icons.more_vert_rounded), onPressed: () => _favoriteMenu(f, collections)),
                   ),
+              const SavedTripSections(),
               const SectionTitle('Cartes hors connexion'),
               _offlineCard(context),
             ],

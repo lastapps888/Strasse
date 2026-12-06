@@ -80,7 +80,7 @@ class AppConfig {
 
   static const String appName = 'Strasse';
   static const String authCallbackUri = 'fr.strasse.strasse://auth-callback';
-  static const String version = '1.0.3';
+  static const String version = '1.1.0';
   static const String osmAttribution = '© Contributeurs OpenStreetMap';
   static const String osmCopyrightUrl = 'https://www.openstreetmap.org/copyright';
   /// Serveur Strasse hébergé (Cloudflare Worker, voir server/cloudflare). À remplacer par l'adresse de votre déploiement.

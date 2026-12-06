@@ -1,7 +1,7 @@
 name: strasse
 description: "Strasse : navigation GPS gratuite, sans publicité, respectueuse de la vie privée."
 publish_to: "none"
-version: 1.0.3+4
+version: 1.1.0+5
 
 environment:
   sdk: ">=3.10.0 <4.0.0"
