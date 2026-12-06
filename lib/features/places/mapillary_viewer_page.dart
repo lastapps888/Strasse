@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:panorama_image/panorama_image.dart';
+import 'package:strasse/core/core.dart';
 import 'package:strasse/core/config/app_config.dart';
 import 'package:strasse/data/providers/providers.dart';
 import 'package:strasse/domain/domain.dart';
@@ -41,6 +42,12 @@ class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
     },
   ));
 
+  late final PanoramaController _panoramaController = PanoramaController(
+    initialFOV: 92,
+    minFOV: 40,
+    maxFOV: 120,
+  );
+  String? _panoramaSignature;
   CancelToken? _requestToken;
   Timer? _targetDebounce;
   int _generation = 0;
@@ -78,6 +85,7 @@ class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
     _targetDebounce?.cancel();
     _requestToken?.cancel('Street View closed');
     _dio.close(force: true);
+    _panoramaController.dispose();
     super.dispose();
   }
 
@@ -645,17 +653,20 @@ class _MapillaryViewerPageState extends ConsumerState<MapillaryViewerPage> {
       );
     }
     if (image.spherical) {
-      final targetBearing = _bearingBetween(GeoPoint(image.latitude, image.longitude), _target);
-      final viewLongitude = ((targetBearing - image.heading) % 360 + 360) % 360;
+      final targetKey = image.id + ':' + _target.lat.toStringAsFixed(5) + ':' + _target.lon.toStringAsFixed(5);
+      if (_panoramaSignature != targetKey) {
+        _panoramaSignature = targetKey;
+        final targetBearing = _bearingBetween(GeoPoint(image.latitude, image.longitude), _target);
+        final viewLongitude = ((targetBearing - image.heading) % 360 + 360) % 360;
+        _panoramaController.updateView(longitude: viewLongitude, latitude: 0, fov: 92);
+      }
       return PanoramaViewer(
-        key: ValueKey<String>('panorama-' + image.id + '-' + _target.lat.toStringAsFixed(5) + ':' + _target.lon.toStringAsFixed(5)),
-        controller: PanoramaController(
-          initialLongitude: viewLongitude,
-          initialFOV: 92,
-          minFOV: 40,
-          maxFOV: 120,
-        ),
+        key: ValueKey<String>('panorama-' + image.id),
+        controller: _panoramaController,
         image: MemoryImage(bytes),
+        initialFOV: 92,
+        minFOV: 40,
+        maxFOV: 120,
       );
     }
     return InteractiveViewer(
