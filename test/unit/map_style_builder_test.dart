@@ -132,6 +132,8 @@ void main() {
       expect(sourceLayers, containsAll(['ocean', 'water_polygons', 'land', 'sites', 'buildings', 'streets', 'street_labels', 'pois', 'public_transport']));
       expect(layers.any((layer) => layer['id'] == 'shortbread-road-minor'), isTrue);
       expect(layers.any((layer) => layer['id'] == 'shortbread-buildings'), isTrue);
+      final railLayer = layers.singleWhere((layer) => layer['id'] == 'shortbread-rail');
+      expect(railLayer['filter'], ['==', ['get', 'rail'], true]);
       expect(layers.any((layer) => layer['id'] == 'shortbread-poi-badges'), isTrue);
     });
 

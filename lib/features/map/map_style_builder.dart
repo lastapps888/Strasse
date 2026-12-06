@@ -730,7 +730,7 @@ class MapStyleBuilder {
       roadLayer('shortbread-road-motorway', motorway, p.roadMotorway, [0.8, 3, 8, 26], minzoom: 4),
       {
         'id': 'shortbread-rail', 'type': 'line', 'source': 'strasse', 'source-layer': 'streets', 'minzoom': 8,
-        'filter': matchKinds(['rail', 'narrow_gauge', 'tram', 'light_rail', 'funicular', 'subway', 'monorail']),
+        'filter': ['==', ['get', 'rail'], true],
         'paint': {'line-color': hex(p.rail), 'line-width': width(0.5, 1.2, 2.2, 4), 'line-dasharray': [3, 2]},
       },
       {
