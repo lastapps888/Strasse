@@ -29,12 +29,12 @@ class ProviderCatalog {
       id: 'versatiles-demo',
       category: ServiceCategory.tiles,
       name: 'VersaTiles — données OSM (Shortbread)',
-      description: 'Tuiles vectorielles OpenStreetMap au format Shortbread. Strasse utilise les données et applique son propre style, sans reprendre les couches visuelles du fournisseur.',
-      baseUrl: 'https://tiles.versatiles.org/assets/styles/colorful/style.json',
-      adapter: 'styleurl',
+      description: 'Tuiles vectorielles OSM Shortbread 1.1 servies directement. Strasse génère intégralement le rendu, les couleurs, les routes, les bâtiments et les repères.',
+      baseUrl: 'https://tiles.versatiles.org/tiles/osm-vector/{z}/{x}/{y}',
+      adapter: 'shortbread-tiles',
       license: 'Données cartographiques © contributeurs OpenStreetMap (ODbL) ; style et service VersaTiles.',
       docUrl: 'https://versatiles.org/',
-      limits: 'Instance publique gratuite sans clé, sans garantie de disponibilité ni de capacité. Le style Strasse est appliqué aux données Shortbread.',
+      limits: 'Instance publique gratuite sans clé ni garantie de disponibilité. Tuiles vectorielles Shortbread 1.1 ; le rendu est entièrement généré par Strasse.',
       features: ['Tuiles vectorielles OSM', 'Schéma Shortbread', 'Secours automatique', 'Aucune clé API']
     ),
 

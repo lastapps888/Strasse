@@ -39,12 +39,14 @@ void main() {
       );
     });
 
-    test('builds a direct MapLibre style source for VersaTiles', () {
+    test('uses the Shortbread vector tile endpoint directly for VersaTiles', () {
       final r = makeResolver();
       final fallback = r.mapCandidates().last;
       final source = r.mapSource(provider: fallback);
-      expect(source.styleUrl, fallback.baseUrl);
-      expect(source.tilesUrl, isEmpty);
+      expect(fallback.adapter, 'shortbread-tiles');
+      expect(source.styleUrl, isNull);
+      expect(source.tilesUrl, 'https://tiles.versatiles.org/tiles/osm-vector/{z}/{x}/{y}');
+      expect(source.schema, 'shortbread');
       expect(source.glyphsUrl, isEmpty);
       expect(source.available, isTrue);
     });

@@ -93,6 +93,27 @@ void main() {
       expect(ids.indexOf('provider-raster-base'), lessThan(ids.indexOf('road-minor')));
     });
 
+    test('builds a non-empty Strasse style from the direct VersaTiles Shortbread template', () {
+      final style = MapStyleBuilder.buildMap(
+        palette: MapPalette.light,
+        settings: const AppSettings(),
+        tilesUrl: 'https://tiles.versatiles.org/tiles/osm-vector/{z}/{x}/{y}',
+        glyphsUrl: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf',
+        font: 'Noto Sans Regular',
+        schema: MapVectorSchema.shortbread,
+      );
+      final source = (style['sources'] as Map<String, dynamic>)['strasse'] as Map<String, dynamic>;
+      final layers = (style['layers'] as List).cast<Map<String, dynamic>>();
+      final sourceLayers = layers.map((layer) => layer['source-layer']).whereType<String>().toSet();
+      expect(source['tiles'], ['https://tiles.versatiles.org/tiles/osm-vector/{z}/{x}/{y}']);
+      expect(source['maxzoom'], 14);
+      expect(style['glyphs'], 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf');
+      expect(sourceLayers, containsAll(['ocean', 'water_polygons', 'land', 'sites', 'buildings', 'streets', 'street_labels', 'pois', 'public_transport']));
+      expect(layers.any((layer) => layer['id'] == 'shortbread-road-minor'), isTrue);
+      expect(layers.any((layer) => layer['id'] == 'shortbread-buildings'), isTrue);
+      expect(layers.any((layer) => layer['id'] == 'shortbread-poi-badges'), isTrue);
+    });
+
     test('detects Shortbread from TileJSON vector_layers', () {
       expect(
         MapStyleBuilder.schemaFromTileJson({

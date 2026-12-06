@@ -158,7 +158,7 @@ class ProviderResolver {
     return [
       for (final provider in ordered)
         if (urlOf(provider).trim().isNotEmpty &&
-            (provider.adapter == 'styleurl' || provider.adapter == 'tilejson') &&
+            (provider.adapter == 'styleurl' || provider.adapter == 'tilejson' || provider.adapter == 'shortbread-tiles') &&
             seen.add('${provider.adapter}|${normalize(urlOf(provider))}'))
           provider,
     ];
@@ -170,6 +170,7 @@ class ProviderResolver {
     final tilesUrl = normalize(urlOf(tiles));
     if (tiles.adapter == 'styleurl') return MapSourceConfig(tilesUrl: '', glyphsUrl: '', styleUrl: tilesUrl);
     if (tiles.adapter == 'tilejson') return MapSourceConfig(tilesUrl: tilesUrl, glyphsUrl: url(ServiceCategory.glyphs));
+    if (tiles.adapter == 'shortbread-tiles') return MapSourceConfig(tilesUrl: tilesUrl, glyphsUrl: '', schema: 'shortbread');
     return const MapSourceConfig(tilesUrl: '', glyphsUrl: '');
   }
 
@@ -181,10 +182,11 @@ class ProviderResolver {
 
 /// Ce dont la carte a besoin : soit un style complet [styleUrl], soit [tilesUrl] et [glyphsUrl].
 class MapSourceConfig {
-  const MapSourceConfig({required this.tilesUrl, required this.glyphsUrl, this.styleUrl});
+  const MapSourceConfig({required this.tilesUrl, required this.glyphsUrl, this.styleUrl, this.schema});
   final String tilesUrl;
   final String glyphsUrl;
   final String? styleUrl;
+  final String? schema;
 
   bool get available => (styleUrl ?? '').isNotEmpty || tilesUrl.isNotEmpty;
 }

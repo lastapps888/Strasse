@@ -1224,6 +1224,7 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
       src.tilesUrl,
       src.glyphsUrl,
       src.styleUrl,
+      src.schema,
       config.mapFont,
       config.tilesAttribution,
       widget.forceDark,
@@ -1255,8 +1256,8 @@ class _StrasseMapState extends ConsumerState<StrasseMap> {
       return _style;
     }
 
-    var schema = MapVectorSchema.openMapTiles;
-    if (src.tilesUrl.isNotEmpty && !src.tilesUrl.contains('{z}')) {
+    var schema = src.schema == 'shortbread' ? MapVectorSchema.shortbread : MapVectorSchema.openMapTiles;
+    if (src.schema == null && src.tilesUrl.isNotEmpty && !src.tilesUrl.contains('{z}')) {
       _loadProviderDescriptor(src.tilesUrl, styleDocument: false);
       final tileJson = _providerDescriptorDocument;
       if (tileJson != null) schema = MapStyleBuilder.schemaFromTileJson(tileJson);

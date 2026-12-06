@@ -704,7 +704,7 @@ class MapStyleBuilder {
         },
         {
           'id': 'shortbread-buildings-3d', 'type': 'fill-extrusion', 'source': 'strasse', 'source-layer': 'buildings', 'minzoom': 16,
-          'paint': {'fill-extrusion-color': hex(p.building), 'fill-extrusion-height': 6, 'fill-extrusion-base': 0, 'fill-extrusion-opacity': p.isDark ? 0.85 : 0.7},
+          'paint': {'fill-extrusion-color': hex(p.building), 'fill-extrusion-height': ['coalesce', ['get', 'height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0], 'fill-extrusion-opacity': p.isDark ? 0.85 : 0.7},
         },
       ]);
     }
@@ -730,7 +730,7 @@ class MapStyleBuilder {
       roadLayer('shortbread-road-motorway', motorway, p.roadMotorway, [0.8, 3, 8, 26], minzoom: 4),
       {
         'id': 'shortbread-rail', 'type': 'line', 'source': 'strasse', 'source-layer': 'streets', 'minzoom': 8,
-        'filter': ['==', ['get', 'rail'], true],
+        'filter': matchKinds(['rail', 'narrow_gauge', 'tram', 'light_rail', 'funicular', 'subway', 'monorail']),
         'paint': {'line-color': hex(p.rail), 'line-width': width(0.5, 1.2, 2.2, 4), 'line-dasharray': [3, 2]},
       },
       {

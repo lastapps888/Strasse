@@ -31,6 +31,7 @@ class MapProviderHealthCheck {
   }
 
   Future<bool> _check(ServiceProvider provider, String url) async {
+    if (provider.adapter == 'shortbread-tiles') return _probeTile(url);
     final response = await _dio.get<Object>(url);
     if (!_success(response.statusCode)) return false;
     final document = _decode(response.data);

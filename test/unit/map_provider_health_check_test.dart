@@ -47,21 +47,22 @@ ProviderResolver _resolver({Map<String, String> selections = const {}, bool auto
 
 void main() {
   group('Map provider health check', () {
-    test('accepts a usable MapLibre style document', () async {
-      final adapter = _MapResponseAdapter('{"version":8,"sources":{"osm":{"type":"vector","tiles":["https://tiles.example/{z}/{x}/{y}.pbf"]}},"layers":[{"id":"background","type":"background"}]}');
+    test('probes a real Shortbread vector tile without loading a provider style', () async {
+      final adapter = _MapResponseAdapter('vector-tile-bytes');
       final dio = Dio(BaseOptions(validateStatus: (_) => true))..httpClientAdapter = adapter;
       final resolver = _resolver();
       final provider = resolver.all(ServiceCategory.tiles).singleWhere((p) => p.id == 'versatiles-demo');
       final checker = MapProviderHealthCheck(userAgent: 'Strasse/test', dio: dio);
 
       expect(await checker.isHealthy(provider, resolver), isTrue);
-      expect(adapter.requests.first.uri.toString(), provider.baseUrl);
-      expect(adapter.requests.length, greaterThanOrEqualTo(2));
+      expect(adapter.requests, hasLength(1));
+      expect(adapter.requests.single.uri.host, 'tiles.versatiles.org');
+      expect(adapter.requests.single.uri.path, matches(RegExp(r'/tiles/osm-vector/5/\\d+/\\d+')));
       checker.close();
     });
 
-    test('rejects a MapLibre document without sources or layers', () async {
-      final adapter = _MapResponseAdapter('{"version":8,"sources":{},"layers":[]}');
+    test('rejects an empty Shortbread vector tile response', () async {
+      final adapter = _MapResponseAdapter('');
       final dio = Dio(BaseOptions(validateStatus: (_) => true))..httpClientAdapter = adapter;
       final resolver = _resolver();
       final provider = resolver.all(ServiceCategory.tiles).singleWhere((p) => p.id == 'versatiles-demo');
