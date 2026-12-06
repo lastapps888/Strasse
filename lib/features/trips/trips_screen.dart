@@ -229,7 +229,7 @@ class _RouteRecordingScreenState extends ConsumerState<RouteRecordingScreen> {
     );
   }
 
-  Widget _recordingPanel(BuildContext context, RouteRecordingState state, String units) {
+  Widget _recordingPanel(BuildContext context, RouteRecordingState state, Units units) {
     final activity = state.activity ?? RouteActivity.walking;
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),

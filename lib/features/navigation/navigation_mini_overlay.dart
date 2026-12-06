@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:strasse/app/theme/app_theme.dart';
+import 'package:strasse/core/i18n/tr_text.dart';
 import 'package:strasse/app/widgets/common.dart';
 import 'package:strasse/core/core.dart';
 import 'package:strasse/data/providers/providers.dart';

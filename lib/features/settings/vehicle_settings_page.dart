@@ -38,12 +38,11 @@ class VehicleSettingsPage extends ConsumerWidget {
 
   Future<void> _importCustomPng(BuildContext context, WidgetRef ref) async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final selected = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const ['png'],
       );
-      if (result == null || result.files.isEmpty) return;
-      final selected = result.files.single;
+      if (selected == null) return;
       final bytes = await selected.readAsBytes();
       if (bytes.length < 24 || bytes.length > 4 * 1024 * 1024) {
         throw const FormatException('Le PNG doit peser moins de 4 Mo.');
@@ -59,7 +58,7 @@ class VehicleSettingsPage extends ConsumerWidget {
       final width = frame.image.width;
       final height = frame.image.height;
       frame.image.dispose();
-      await codec.dispose();
+      codec.dispose();
       if (width < 16 || height < 16 || width > 2048 || height > 2048) {
         throw const FormatException('L’image doit mesurer entre 16 et 2 048 pixels de côté.');
       }
